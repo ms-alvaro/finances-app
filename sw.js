@@ -3,7 +3,7 @@
    and, when online, refreshes that copy in the background. If the page changed, it tells the
    open app, which reloads itself as soon as you are not typing ("Updating the app…").
    Calls to Google (Apps Script) and Finnhub never go through this cache. */
-const C = 'finanzas-v24';
+const C = 'finanzas-v25';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon.png', 'icon-192.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
