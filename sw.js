@@ -3,7 +3,7 @@
    and, when online, refreshes that copy in the background. If the page changed, it tells the
    open app, which reloads itself as soon as you are not typing ("Updating the app…").
    Calls to Google (Apps Script) and Finnhub never go through this cache. */
-const C = 'finanzas-v12';
+const C = 'finanzas-v16';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
@@ -14,10 +14,25 @@ self.addEventListener('install', e => {
   );
 });
 
+const versionOf = t => { const m = String(t).match(/APP_VERSION = '([^']+)'/); return m ? m[1] : null; };
+async function tell(version, waits = [0, 1500, 4000]) {
+  // the page may still be starting up: tell it a few times (it ignores repeats)
+  for (const wait of waits) {
+    await new Promise(r => setTimeout(r, wait));
+    const cs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    cs.forEach(c => c.postMessage({ type: 'update', version }));
+  }
+}
+
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys()
-    .then(ks => Promise.all(ks.filter(k => k.startsWith('finanzas-') && k !== C).map(k => caches.delete(k))))
-    .then(() => self.clients.claim()));
+  e.waitUntil((async () => {
+    const ks = await caches.keys();
+    await Promise.all(ks.filter(k => k.startsWith('finanzas-') && k !== C).map(k => caches.delete(k)));
+    await self.clients.claim();
+    // a new worker brings the new page in its own cache: tell open pages which version that is
+    const hit = await (await caches.open(C)).match(new URL('index.html', self.registration.scope).href);
+    if (hit) tell(versionOf(await hit.text()));
+  })());
 });
 
 async function refresh(req, cache, cached) {
@@ -25,10 +40,10 @@ async function refresh(req, cache, cached) {
     const res = await fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' });
     if (!res || !res.ok) return res;
     const isPage = req.mode === 'navigate' || /(\/|index\.html)$/.test(new URL(req.url).pathname);
-    let changed = false;
+    let changed = false, version = null;
     if (cached && isPage) {
       const [a, b] = await Promise.all([cached.text(), res.clone().text()]);
-      changed = a !== b;
+      changed = a !== b; version = versionOf(b);
     }
     if (isPage) {
       // the page is stored under both names ('./' and 'index.html') so an old copy is never opened
@@ -39,14 +54,7 @@ async function refresh(req, cache, cached) {
       const key = new URL(req.url); key.search = '';
       await cache.put(key.href, res.clone());
     }
-    if (changed) {
-      // the page may still be starting up: tell it a few times (it ignores repeats)
-      for (const wait of [0, 2000, 5000, 10000]) {
-        await new Promise(r => setTimeout(r, wait));
-        const cs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-        cs.forEach(c => c.postMessage({ type: 'update' }));
-      }
-    }
+    if (changed && version) tell(version);   // not awaited: never holds up a new worker
     return res;
   } catch (err) {
     return null;

@@ -302,7 +302,7 @@ function put(tab, row, opts = {}) {
 function persist() { save(LS.db, DB); save(LS.dirty, DIRTY); updateSyncBadge(); }
 const dirtyCount = () => Object.values(DIRTY).reduce((s, o) => s + Object.keys(o).length, 0);
 
-const APP_VERSION = '2026.12.18-7';   // súbela junto con la caché de sw.js en cada versión
+const APP_VERSION = '2026.12.18-12';   // súbela junto con la caché de sw.js en cada versión
 /* ------------------------------------------------------------------ sincronización */
 let syncing = false, syncTimer = null;
 function scheduleSync(ms = 2500) { clearTimeout(syncTimer); syncTimer = setTimeout(() => syncNow(false), ms); }
@@ -1109,7 +1109,21 @@ if (CFG.url) setTimeout(freshen, 200);
 refreshQuotes(false);
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+  const swReg = navigator.serviceWorker.register('sw.js').catch(() => null);
+  /* Una app de la pantalla de inicio de iPhone casi nunca se abre "de cero": vuelve del segundo plano.
+     Por eso, al volver a ella (y cada 5 min si sigue abierta), se pide la página a través del service
+     worker, que la compara con la de GitHub y avisa si cambió; y se revisa también sw.js. */
+  let lastCheck = 0;
+  const checkUpdate = async () => {
+    if (!navigator.onLine || Date.now() - lastCheck < 60000) return;
+    lastCheck = Date.now();
+    try { const r = await swReg; if (r) r.update().catch(() => {}); } catch {}
+    if (navigator.serviceWorker.controller) fetch('index.html', { cache: 'no-store' }).catch(() => {});
+  };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
+  window.addEventListener('online', checkUpdate);
+  window.addEventListener('pageshow', e => { if (e.persisted) checkUpdate(); });
+  setInterval(() => { if (document.visibilityState === 'visible') checkUpdate(); }, 300000);
   /* versión nueva: se aplica sola en cuanto no se está escribiendo ni hay una hoja abierta */
   let updPending = false;
   const busy = () => { const a = document.activeElement; return !!(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) || document.getElementById('sheet').classList.contains('on'); };
@@ -1120,17 +1134,17 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     if (!document.hidden) toast('Updating the app…');
     setTimeout(() => location.reload(), document.hidden ? 0 : 900);
   };
-  // el aviso llega varias veces: solo cuenta si la copia guardada es de verdad otra versión
-  const savedVersion = () => caches.match('index.html').then(r => r ? r.text() : '').then(t => { const m = String(t).match(/APP_VERSION = '([^']+)'/); return m ? m[1] : null; }).catch(() => null);
-  navigator.serviceWorker.addEventListener('message', async e => {
+  // el service worker avisa (varias veces) con la versión que ya tiene guardada; solo cuenta si es otra
+  navigator.serviceWorker.addEventListener('message', e => onUpdate(e));
+  function onUpdate(e) {
     if (!(e.data && e.data.type === 'update') || updPending) return;
-    const v = await savedVersion(); if (!v || v === APP_VERSION || updPending) return;
+    if (!e.data.version || e.data.version === APP_VERSION) return;
     updPending = true; applyUpdate();
     if (updPending && !document.getElementById('upd')) {
       document.body.insertAdjacentHTML('beforeend', `<button id="upd" class="upd" aria-label="New version available. It updates when you finish, or tap to update now">New version · tap to update</button>`);
       document.getElementById('upd').onclick = () => { updPending = false; persist(); location.reload(); };
     }
-  });
+  }
   document.addEventListener('focusout', () => setTimeout(applyUpdate, 300));
   document.addEventListener('visibilitychange', applyUpdate);
   setInterval(applyUpdate, 3000);
