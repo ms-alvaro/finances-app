@@ -3,8 +3,25 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#ECEFF5" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0B1424" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" id="themeColor" content="#ECEFF5">
+<script>
+/* Appearance (Settings): 'auto' follows the system, 'light' / 'dark' override it. Applied before the
+   first paint so there is no flash; the CSS only looks at data-theme on <html>. */
+(function () {
+  var mq = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
+  function apply() {
+    var p = 'auto';
+    try { p = JSON.parse(localStorage.getItem('fin.theme')) || 'auto'; } catch (e) {}
+    var dark = p === 'dark' || (p !== 'light' && !!(mq && mq.matches));
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    var m = document.getElementById('themeColor');
+    if (m) m.setAttribute('content', dark ? '#0B1424' : '#ECEFF5');
+  }
+  window.applyTheme = apply;
+  apply();
+  if (mq) { if (mq.addEventListener) mq.addEventListener('change', apply); else if (mq.addListener) mq.addListener(apply); }
+})();
+</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Finances">
@@ -26,13 +43,14 @@
   --acc-tx:#1A5FAE;--float:0 1px 2px rgba(14,26,46,.06),0 10px 28px rgba(14,26,46,.13);--float-line:transparent;
   --fab-shadow:0 8px 20px rgba(31,111,201,.35);--halo:rgba(31,111,201,.2);
 }
-@media (prefers-color-scheme:dark){:root{
+:root{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark;
   --bg:#0B1424;--card:#13203A;--chip:#1A2945;--text:#F2EEE4;--muted:#9AA8BE;--line:#22314F;
   --acc:#7CC4FF;--on-acc:#0E1A2E;--tint:rgba(124,196,255,.16);--soft:#3D6FA8;
   --pos:#5EDB9B;--pos-bg:rgba(94,219,155,.14);--neg:#FF8F80;--neg-bg:rgba(255,143,128,.14);--warn:#F5C06A;--warn-bg:rgba(245,192,106,.14);
   --shadow:none;
   --acc-tx:#7CC4FF;--float:0 10px 28px rgba(0,0,0,.45);--float-line:#2A3B5E;
-  --fab-shadow:0 8px 20px rgba(0,0,0,.45);--halo:rgba(124,196,255,.22)}}
+  --fab-shadow:0 8px 20px rgba(0,0,0,.45);--halo:rgba(124,196,255,.22)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 Inter,-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
 button{font:inherit;color:inherit;cursor:pointer}
@@ -47,7 +65,7 @@ header h1{font-size:clamp(24px,7.2vw,30px);font-weight:700;margin:0;flex:1;min-w
 .dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
 .dot.ok{background:var(--pos)}.dot.pend{background:var(--acc)}.dot.err{background:var(--neg)}
 .iconbtn{background:var(--card);border:0;box-shadow:var(--shadow);border-radius:14px;width:44px;height:44px;display:grid;place-items:center;flex:none}
-@media (prefers-color-scheme:dark){.iconbtn{background:var(--chip)}}
+[data-theme=dark] .iconbtn{background:var(--chip)}
 /* selector de mes compacto en la cabecera */
 .msel{display:flex;align-items:center;flex:none;height:44px;border-radius:14px;background:var(--card);box-shadow:var(--shadow)}
 .msel button{width:40px;height:44px;border:0;background:none;display:grid;place-items:center;color:var(--muted);border-radius:14px}
@@ -138,7 +156,7 @@ label.f{display:block;font-size:13px;color:var(--muted);margin:16px 0 8px;font-w
 .seg{display:flex;background:var(--chip);border-radius:14px;padding:4px;gap:4px}
 .seg button{flex:1;border:0;background:none;border-radius:11px;min-height:40px;padding:0 4px;font-size:14px;font-weight:500;color:var(--muted)}
 .seg button.on{background:var(--card);color:var(--text);box-shadow:0 1px 4px rgba(14,26,46,.14);font-weight:700}
-@media (prefers-color-scheme:dark){.seg button.on{background:#2A3B5E}}
+[data-theme=dark] .seg button.on{background:#2A3B5E}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .empty{padding:28px 16px;text-align:center;color:var(--muted)}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 96px);background:var(--text);color:var(--bg);padding:12px 18px;border-radius:14px;font-size:14px;font-weight:500;z-index:30;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
@@ -158,11 +176,13 @@ label.f{display:block;font-size:13px;color:var(--muted);margin:16px 0 8px;font-w
 .hd .r{text-align:right;flex:none}
 .chg{display:inline-flex;align-items:center;gap:2px;font-size:15px;font-weight:700;margin-top:10px}
 .chg svg{width:14px;height:14px}
+.chg .usd{font-weight:600}
+.cap{font-size:11px;color:var(--muted);font-weight:500;margin-top:2px;white-space:nowrap}
 .ranges{display:flex;gap:4px;background:var(--chip);border-radius:14px;padding:4px;margin-top:12px}
 .ranges button{position:relative;flex:1;border:0;background:none;height:36px;border-radius:10px;font-size:13px;font-weight:600;color:var(--muted)}
 .ranges button::after{content:"";position:absolute;inset:-4px 0}
 .ranges button.on{background:var(--card);color:var(--acc-tx);box-shadow:0 1px 3px rgba(14,26,46,.12)}
-@media (prefers-color-scheme:dark){.ranges button.on{background:#2A3B5E}}
+[data-theme=dark] .ranges button.on{background:#2A3B5E}
 .ranges button:disabled{opacity:.4;cursor:not-allowed;text-decoration:line-through;text-decoration-thickness:1px}
 .legend .ln{display:inline-block;width:16px;height:0;border-top:2.5px solid var(--acc);border-radius:0;margin-right:6px;vertical-align:3px}
 .legend .ln.dash{border-top:2px dashed var(--muted)}
@@ -192,7 +212,7 @@ label.f{display:block;font-size:13px;color:var(--muted);margin:16px 0 8px;font-w
 .h-blue{background:var(--tint);color:var(--acc)}.h-green{background:var(--pos-bg);color:var(--pos)}.h-orange{background:var(--warn-bg);color:var(--warn)}
 .h-violet{background:var(--vio-bg);color:var(--vio)}.h-gray{background:var(--chip);color:var(--muted)}
 :root{--vio:#6446C8;--vio-bg:#EEE9FD}
-@media (prefers-color-scheme:dark){:root{--vio:#B8A4FF;--vio-bg:rgba(184,164,255,.16)}}
+:root[data-theme=dark]{--vio:#B8A4FF;--vio-bg:rgba(184,164,255,.16)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -216,31 +236,151 @@ label.f{display:block;font-size:13px;color:var(--muted);margin:16px 0 8px;font-w
 <script>
 'use strict';
 const VERSION = '1.0';
-/* ------------------------------------------------------------------ datos */
-const TABS = ['movimientos', 'reembolsos', 'posiciones', 'ajustes', 'historial'];
-const LS = { db: 'fin.db', dirty: 'fin.dirty', cfg: 'fin.cfg', quotes: 'fin.quotes', ui: 'fin.ui' };
+/* ------------------------------------------------------------------ data */
+/* Shared with the bot through the Google Sheet (apps-script/schema_en.json). Everything stored and
+   sent is English; older versions stored Spanish names, moved once by migrateStorage() below. */
+const TABS = ['transactions', 'reimbursements', 'positions', 'settings', 'history'];
+const LS = { db: 'fin.db', dirty: 'fin.dirty', cfg: 'fin.cfg', quotes: 'fin.quotes', ui: 'fin.ui', lastPayment: 'fin.lastPayment', backup: 'fin.backup.es' };
+const LS_THEME = 'fin.theme';   // kept by "Erase data on this device"
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+
+/* Spanish -> English (same maps as apps-script/Code.gs). Used once to move old saved data, and as a
+   tolerant fallback when a stray Spanish value is shown. */
+const ES = {
+  tabs: { movimientos: 'transactions', reembolsos: 'reimbursements', posiciones: 'positions', ajustes: 'settings', historial: 'history' },
+  cols: { fecha: 'date', concepto: 'description', importe: 'amount', tipo: 'type', categoria: 'category',
+    pago: 'payment', cuenta: 'account', viaje: 'trip', mi_parte: 'my_share', nota: 'note', origen: 'source',
+    editado: 'edited', borrado: 'deleted', actualizado: 'updated', paga: 'payer', cargo_fecha: 'charge_date',
+    estado: 'status', cobrado_fecha: 'paid_date', simbolo: 'symbol', nombre: 'name', cantidad: 'quantity',
+    coste: 'cost', precio: 'price', cierre_anterior: 'prev_close', precio_fecha: 'price_date', valor: 'value', aportado: 'contributed' },
+  settings: { sobre_mensual: 'budget_monthly', sobre_categorias: 'budget_categories', sobre_pagos: 'budget_payments',
+    sobre_desde: 'budget_start', objetivos: 'targets', pagos: 'payments', categorias_gasto: 'expense_categories',
+    categorias_ingreso: 'income_categories', categorias_transferencia: 'transfer_categories' },
+  type: { gasto: 'expense', ingreso: 'income', transferencia: 'transfer' },
+  status: { pendiente: 'pending', cobrado: 'paid', no_reclamado: 'not_claimed' },
+  payer: { amigo: 'friend' },
+  cats: {
+    'Supermercado': 'Groceries', 'Restaurantes y bares': 'Restaurants & bars', 'Compras y hogar': 'Shopping & home',
+    'Ropa': 'Clothing', 'Ocio': 'Leisure', 'Transporte': 'Transportation', 'Running y deporte': 'Running & sports',
+    'Salud': 'Health', 'Suscripciones y teléfono': 'Subscriptions & phone', 'Alquiler': 'Rent', 'Viajes': 'Travel',
+    'Regalos y donaciones': 'Gifts & donations', 'Trabajo (¿reembolsable?)': 'Work (reimbursable?)', 'Comisiones': 'Fees',
+    'Otros': 'Other', 'Nómina': 'Salary', 'Reembolso MIT': 'MIT reimbursement', 'Devoluciones amigos': 'Paybacks from friends',
+    'Intereses y dividendos': 'Interest & dividends', 'Otros ingresos': 'Other income', 'Pago de tarjeta': 'Card payment',
+    'Ahorro': 'Savings', 'Inversión': 'Investment', 'Fianza': 'Security deposit', 'Entre cuentas': 'Between accounts' },
+  pays: { 'Chase débito': 'Chase debit', 'Efectivo': 'Cash' },
+  // app-only state (fin.ui)
+  uiTab: { cartera: 'portfolio', movimientos: 'transactions', reembolsos: 'reimbursements', resumen: 'summary' },
+  uiFilter: { todo: 'all', gasto: 'expense', ingreso: 'income', transferencia: 'transfer', reemb: 'reimbursable', otros: 'uncategorized' },
+  uiRange: { '1A': '1Y', 'Todo': 'All' },
+};
+const CAT_LISTS = ['budget_categories', 'expense_categories', 'income_categories', 'transfer_categories'];
+const PAY_LISTS = ['budget_payments', 'payments'];
+const tr = (m, v) => typeof v === 'string' && Object.prototype.hasOwnProperty.call(m, v) ? m[v] : v;
+
+/** One row from any older version -> English column names and values. Safe on rows already in English. */
+function rowToEn(tab, row) {
+  const o = {};
+  for (const k of Object.keys(row)) if (!ES.cols[k]) o[k] = row[k];                  // English (or unknown) keys first
+  for (const k of Object.keys(row)) if (ES.cols[k] && !(ES.cols[k] in o)) o[ES.cols[k]] = row[k];
+  if (tab === 'transactions') {
+    o.type = tr(ES.type, o.type); o.category = tr(ES.cats, o.category);
+    o.payment = tr(ES.pays, o.payment); o.account = tr(ES.pays, o.account);
+  } else if (tab === 'reimbursements') {
+    o.status = tr(ES.status, o.status); o.payer = tr(ES.payer, o.payer);
+  } else if (tab === 'settings') {
+    o.id = tr(ES.settings, o.id);
+    const m = CAT_LISTS.includes(o.id) ? ES.cats : PAY_LISTS.includes(o.id) ? ES.pays : null;
+    if (m && o.value) {
+      try { const a = JSON.parse(o.value); if (Array.isArray(a)) o.value = JSON.stringify(a.map(x => tr(m, x))); } catch { /* not JSON: as is */ }
+    }
+  }
+  return o;
+}
+/** Whole DB ({tab: {id: row}}) -> English. If the same row exists under both names, the newest wins. */
+function dbToEn(old) {
+  const out = Object.fromEntries(TABS.map(t => [t, {}]));
+  for (const [k, rows] of Object.entries(old || {})) {
+    const t = ES.tabs[k] || k;
+    if (!TABS.includes(t)) { out[k] = rows; continue; }   // unknown: keep untouched
+    for (const [key, r0] of Object.entries(rows || {})) {
+      if (!r0 || typeof r0 !== 'object') continue;
+      const r = rowToEn(t, { id: key, ...r0 }), cur = out[t][r.id];
+      if (!cur || String(r.updated || '') >= String(cur.updated || '')) out[t][r.id] = r;
+    }
+  }
+  return out;
+}
+/** Pending-changes queue ({tab: {id: updated}}) -> English tab names and setting ids; merged, newest stamp wins. */
+function dirtyToEn(old) {
+  const out = {};
+  for (const [k, ids] of Object.entries(old || {})) {
+    const t = ES.tabs[k] || k;
+    for (const [id, st] of Object.entries(ids || {})) {
+      const nid = t === 'settings' ? tr(ES.settings, id) : id, o = (out[t] = out[t] || {});
+      if (!(nid in o) || String(st) > String(o[nid])) o[nid] = st;
+    }
+  }
+  return out;
+}
+/** One-time move of everything older versions saved in Spanish. Idempotent: it only writes keys whose
+   content changes, so running it again (or on an empty install) does nothing. Never drops pending changes. */
+function migrateStorage() {
+  const raw = k => localStorage.getItem(k);
+  const write = (k, v, before) => { const s = JSON.stringify(v); if (s !== before) localStorage.setItem(k, s); };
+  try {
+    const dbRaw = raw(LS.db), dirtyRaw = raw(LS.dirty);
+    const oldDb = dbRaw ? JSON.parse(dbRaw) : null, oldDirty = dirtyRaw ? JSON.parse(dirtyRaw) : null;
+    const spanish = o => !!o && Object.keys(o).some(k => ES.tabs[k]);
+    // keep one copy of the Spanish data as it was, just in case (only the first time, and only if it fits)
+    if ((spanish(oldDb) || spanish(oldDirty)) && !raw(LS.backup)) {
+      try { localStorage.setItem(LS.backup, JSON.stringify({ at: new Date().toISOString(), db: oldDb, dirty: oldDirty })); } catch {}
+    }
+    if (oldDb && typeof oldDb === 'object') {
+      const nd = dbToEn(oldDb);
+      try { write(LS.db, nd, dbRaw); }
+      catch { localStorage.removeItem(LS.backup); write(LS.db, nd, dbRaw); }   // storage full: the copy goes first
+    }
+    if (oldDirty && typeof oldDirty === 'object') write(LS.dirty, dirtyToEn(oldDirty), dirtyRaw);
+    const cfgRaw = raw(LS.cfg);
+    if (cfgRaw) {
+      const c = JSON.parse(cfgRaw);
+      if (c && 'clave' in c) { if (!c.key) c.key = c.clave; delete c.clave; }
+      write(LS.cfg, c, cfgRaw);
+    }
+    const uiRaw = raw(LS.ui);
+    if (uiRaw) {
+      const u = JSON.parse(uiRaw) || {};
+      u.tab = tr(ES.uiTab, u.tab); u.filter = tr(ES.uiFilter, u.filter);
+      u.rfilter = tr(ES.status, u.rfilter); u.range = tr(ES.uiRange, u.range);
+      write(LS.ui, u, uiRaw);
+    }
+    const lp = raw('fin.lastPago');
+    if (lp != null) { if (raw(LS.lastPayment) == null) localStorage.setItem(LS.lastPayment, tr(ES.pays, lp)); localStorage.removeItem('fin.lastPago'); }
+  } catch (e) { console.warn('Storage migration', e); }
+}
+migrateStorage();
 
 let DB = load(LS.db, null) || Object.fromEntries(TABS.map(t => [t, {}]));
 TABS.forEach(t => DB[t] = DB[t] || {});
 let DIRTY = load(LS.dirty, {});
-let CFG = load(LS.cfg, { url: '', clave: '', finnhub: '', lastSync: '', lastError: '' });
+let CFG = load(LS.cfg, { url: '', key: '', finnhub: '', lastSync: '', lastError: '' });
 let QUOTES = load(LS.quotes, {});
-let UI = load(LS.ui, { tab: 'cartera', month: '', filter: 'todo', rfilter: 'pendiente' });
+let UI = load(LS.ui, { tab: 'portfolio', month: '', filter: 'all', rfilter: 'pending' });
+if (!['portfolio', 'transactions', 'reimbursements', 'summary'].includes(UI.tab)) UI.tab = 'portfolio';
 
 const DEFAULTS = {
-  sobre_mensual: 900,
-  sobre_categorias: ['Supermercado', 'Restaurantes y bares', 'Compras y hogar', 'Ropa', 'Ocio', 'Transporte', 'Running y deporte'],
-  sobre_pagos: [],
-  sobre_desde: '',
-  categorias_gasto: ['Supermercado', 'Restaurantes y bares', 'Transporte', 'Compras y hogar', 'Ropa', 'Ocio',
-    'Running y deporte', 'Salud', 'Suscripciones y teléfono', 'Alquiler', 'Viajes', 'Regalos y donaciones',
-    'Trabajo (¿reembolsable?)', 'Comisiones', 'Otros'],
-  categorias_ingreso: ['Nómina', 'Reembolso MIT', 'Devoluciones amigos', 'Intereses y dividendos', 'Otros ingresos'],
-  categorias_transferencia: ['Pago de tarjeta', 'Ahorro', 'Inversión', 'Fianza', 'Entre cuentas', 'Otros'],
-  pagos: ['Amex Gold', 'Prime Visa', 'Bilt', 'Chase débito', 'Revolut', 'Santander', 'Venmo', 'Efectivo'],
-  objetivos: { buckets: {
+  budget_monthly: 900,
+  budget_categories: ['Groceries', 'Restaurants & bars', 'Shopping & home', 'Clothing', 'Leisure', 'Transportation', 'Running & sports'],
+  budget_payments: [],
+  budget_start: '',
+  expense_categories: ['Groceries', 'Restaurants & bars', 'Transportation', 'Shopping & home', 'Clothing', 'Leisure',
+    'Running & sports', 'Health', 'Subscriptions & phone', 'Rent', 'Travel', 'Gifts & donations',
+    'Work (reimbursable?)', 'Fees', 'Other'],
+  income_categories: ['Salary', 'MIT reimbursement', 'Paybacks from friends', 'Interest & dividends', 'Other income'],
+  transfer_categories: ['Card payment', 'Savings', 'Investment', 'Security deposit', 'Between accounts', 'Other'],
+  payments: ['Amex Gold', 'Prime Visa', 'Bilt', 'Chase debit', 'Revolut', 'Santander', 'Venmo', 'Cash'],
+  targets: { buckets: {
     'US equity': { target_pct: 60, symbols: ['FXAIX'] },
     'Intl developed': { target_pct: 17, symbols: ['FSPSX'] },
     'Emerging markets': { target_pct: 10, symbols: ['FPADX', 'MCHI'] },
@@ -248,35 +388,26 @@ const DEFAULTS = {
     'Cash': { target_pct: 3, symbols: ['SPAXX'] } } },
 };
 function aj(k) {
-  const r = DB.ajustes[k];
-  if (r && r.borrado !== '1' && r.valor !== '') { try { return JSON.parse(r.valor); } catch { return r.valor; } }
+  const r = DB.settings[k];
+  if (r && r.deleted !== '1' && r.value !== '') { try { return JSON.parse(r.value); } catch { return r.value; } }
   return DEFAULTS[k];
 }
-function setAj(k, v) { put('ajustes', { id: k, valor: JSON.stringify(v) }); }
+function setAj(k, v) { put('settings', { id: k, value: JSON.stringify(v) }); }
 
-/* English labels for values that are DATA (shared with the bot and the sheet): stored and compared
-   in Spanish, shown in English. Unknown values are shown as they are. */
-const CAT_EN = {
-  'Supermercado': 'Groceries', 'Restaurantes y bares': 'Restaurants & bars', 'Compras y hogar': 'Shopping & home',
-  'Ropa': 'Clothing', 'Ocio': 'Leisure', 'Transporte': 'Transportation', 'Running y deporte': 'Running & sports',
-  'Salud': 'Health', 'Suscripciones y teléfono': 'Subscriptions & phone', 'Alquiler': 'Rent', 'Viajes': 'Travel',
-  'Regalos y donaciones': 'Gifts & donations', 'Trabajo (¿reembolsable?)': 'Work (reimbursable?)', 'Comisiones': 'Fees',
-  'Otros': 'Other', 'Nómina': 'Salary', 'Reembolso MIT': 'MIT reimbursement', 'Devoluciones amigos': 'Paybacks from friends',
-  'Intereses y dividendos': 'Interest & dividends', 'Otros ingresos': 'Other income', 'Pago de tarjeta': 'Card payment',
-  'Ahorro': 'Savings', 'Inversión': 'Investment', 'Fianza': 'Security deposit', 'Entre cuentas': 'Between accounts',
-};
-const PAY_EN = { 'Chase débito': 'Chase debit', 'Efectivo': 'Cash' };
-const TIPO_EN = { gasto: 'Expense', ingreso: 'Income', transferencia: 'Transfer' };
-const catLabel = c => CAT_EN[c] || c;
-const payLabel = p => PAY_EN[p] || p;
-const payerLabel = p => p === 'amigo' ? 'A friend' : p;   // 'amigo' = friend not named yet
-/** Known errors from the Apps Script (they arrive in Spanish) and older saved messages. */
+/* Display labels. Stored values are English already; a stray Spanish value (e.g. from an old bot) is
+   still shown in English. Unknown values (Amex Gold, Venmo…) are shown as they are. */
+const TYPE_LABEL = { expense: 'Expense', income: 'Income', transfer: 'Transfer' };
+const catLabel = c => tr(ES.cats, c);
+const payLabel = p => tr(ES.pays, p);
+const payerLabel = p => p === 'friend' || p === 'amigo' ? 'A friend' : p;   // 'friend' = friend not named yet
+/** Known errors from the Apps Script (English now; older ones, and saved messages, in Spanish). */
 function errLabel(m) {
   m = String(m || '');
-  if (/^Clave incorrecta/i.test(m)) return 'Wrong key';
-  if (/^Falta la propiedad CLAVE/i.test(m)) return 'The script has no CLAVE property';
+  if (/^(Wrong key|Clave incorrecta)/i.test(m)) return 'Wrong key';
+  if (/^The script has no KEY property/i.test(m)) return 'The script has no KEY property';
+  if (/^Falta la propiedad CLAVE/i.test(m)) return 'The script has no KEY property';
   if (/^No se pudo conectar/i.test(m)) return 'Couldn\'t connect: check the address or your connection';
-  if (/^Error del servidor/i.test(m)) return 'Server error';
+  if (/^(Error del servidor|Server error)/i.test(m)) return 'Server error';
   if (/^Respuesta incompleta/i.test(m)) return 'Incomplete response: nothing was changed';
   return m;
 }
@@ -285,16 +416,16 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const now = () => new Date().toISOString();
 const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
 const newId = p => `app:${p}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-const live = t => Object.values(DB[t]).filter(r => r.borrado !== '1');
+const live = t => Object.values(DB[t]).filter(r => r.deleted !== '1');
 const num = v => { const n = parseFloat(String(v).replace(/[$,\s]/g, '')); return isNaN(n) ? 0 : n; };
 
-/** Guarda una fila (nueva o cambiada) y la deja pendiente de enviar. */
+/** Saves a row (new or changed) and queues it to be sent. */
 function put(tab, row, opts = {}) {
-  const cur = DB[tab][row.id] || { origen: 'app' };
-  const r = { ...cur, ...row, actualizado: now() };
-  if (cur.origen && cur.origen !== 'app' && !opts.noEdit) r.editado = r.actualizado;   // fila del bot que tocas tú
+  const cur = DB[tab][row.id] || { source: 'app' };
+  const r = { ...cur, ...row, updated: now() };
+  if (cur.source && cur.source !== 'app' && !opts.noEdit) r.edited = r.updated;   // a bot row you touched
   DB[tab][r.id] = r;
-  (DIRTY[tab] = DIRTY[tab] || {})[r.id] = r.actualizado;
+  (DIRTY[tab] = DIRTY[tab] || {})[r.id] = r.updated;
   persist();
   scheduleSync();
   return r;
@@ -302,7 +433,7 @@ function put(tab, row, opts = {}) {
 function persist() { save(LS.db, DB); save(LS.dirty, DIRTY); updateSyncBadge(); }
 const dirtyCount = () => Object.values(DIRTY).reduce((s, o) => s + Object.keys(o).length, 0);
 
-const APP_VERSION = '2026.12.18-13';   // súbela junto con la caché de sw.js en cada versión
+const APP_VERSION = '2026.12.18-15';   // súbela junto con la caché de sw.js en cada versión
 /* ------------------------------------------------------------------ sincronización */
 let syncing = false, syncTimer = null;
 function scheduleSync(ms = 2500) { clearTimeout(syncTimer); syncTimer = setTimeout(() => syncNow(false), ms); }
@@ -322,15 +453,18 @@ function cleanUrl(v) {
 }
 async function syncNow(manual) {
   CFG.url = cleanUrl(CFG.url);
-  if (!CFG.url || !CFG.clave) { if (manual) openSettings(); return; }
+  if (!CFG.url || !CFG.key) { if (manual) openSettings(); return; }
   if (syncing) return;
   syncing = true; updateSyncBadge('…');
   const sent = JSON.parse(JSON.stringify(DIRTY));
-  const cambios = {};
-  for (const t of Object.keys(sent)) cambios[t] = Object.keys(sent[t]).map(id => DB[t][id]).filter(Boolean);
+  const changes = {};
+  for (const t of Object.keys(sent)) changes[t] = Object.keys(sent[t]).map(id => DB[t][id]).filter(Boolean);
   try {
-    const res = await fetch(CFG.url, { method: 'POST', body: JSON.stringify({ clave: CFG.clave, cambios }) });
+    const res = await fetch(CFG.url, { method: 'POST', body: JSON.stringify({ key: CFG.key, changes }) });
     const j = await res.json();
+    // an English request only gets a Spanish answer from the old Apps Script (before the English update)
+    if (j.ok === false && /^Clave incorrecta/.test(j.error || '') || j.ok && 'ahora' in j)
+      throw new Error('The Apps Script is out of date: deploy the new Code.gs');
     if (!j.ok) throw new Error(j.error || 'Server error');
     // lo enviado ya está en la hoja (o había algo más nuevo allí): deja de estar pendiente
     for (const t of Object.keys(sent)) for (const id of Object.keys(sent[t]))
@@ -355,17 +489,17 @@ async function syncNow(manual) {
 }
 /* al salir de la app se manda lo pendiente aunque no dé tiempo a leer la respuesta */
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden' && dirtyCount() && CFG.url && CFG.clave) {
-    const cambios = {};
-    for (const t of Object.keys(DIRTY)) cambios[t] = Object.keys(DIRTY[t]).map(id => DB[t][id]).filter(Boolean);
-    try { fetch(CFG.url, { method: 'POST', body: JSON.stringify({ clave: CFG.clave, cambios, sinDatos: true }), keepalive: true, mode: 'no-cors' }); } catch {}
+  if (document.visibilityState === 'hidden' && dirtyCount() && CFG.url && CFG.key) {
+    const changes = {};
+    for (const t of Object.keys(DIRTY)) changes[t] = Object.keys(DIRTY[t]).map(id => DB[t][id]).filter(Boolean);
+    try { fetch(CFG.url, { method: 'POST', body: JSON.stringify({ key: CFG.key, changes, noData: true }), keepalive: true, mode: 'no-cors' }); } catch {}
   } else if (document.visibilityState === 'visible') { freshen(); refreshQuotes(false); }
 });
 window.addEventListener('online', () => { if (CFG.url) syncNow(false); });
 /* al abrir o volver a la app: se pone al día con la hoja antes de dejar tocar (como en estancos).
    Sin conexión no se espera; si se está escribiendo o hay una hoja abierta, sincroniza por detrás. */
 async function freshen() {
-  if (!CFG.url || !CFG.clave || !navigator.onLine) return;
+  if (!CFG.url || !CFG.key || !navigator.onLine) return;
   if (CFG.lastSync && Date.now() - new Date(CFG.lastSync).getTime() < 20000) return;
   const a = document.activeElement;
   if ((a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) || document.getElementById('sheet').classList.contains('on')) { syncNow(false); return; }
@@ -396,7 +530,7 @@ let quoting = false;
 async function refreshQuotes(manual) {
   if (!CFG.finnhub) { if (manual) toast('Add your Finnhub key in Settings for live prices'); return; }
   if (quoting) return;
-  const syms = [...new Set(live('posiciones').map(p => p.simbolo).filter(s => s && !CASH.test(s)))];
+  const syms = [...new Set(live('positions').map(p => p.symbol).filter(s => s && !CASH.test(s)))];
   const fresh = Object.values(QUOTES).some(q => Date.now() - q.t < 60000);
   if (!manual && fresh) return;
   quoting = true; if (manual) toast('Updating prices…');
@@ -410,15 +544,15 @@ async function refreshQuotes(manual) {
   }));
   quoting = false; save(LS.quotes, QUOTES);
   if (manual) toast(ok ? `Prices updated (${ok})` : 'Finnhub returned no prices');
-  if (UI.tab === 'cartera') render();
+  if (UI.tab === 'portfolio') render();
 }
 /** Precio más reciente entre Finnhub (en directo) y el que dejó el bot en la hoja. */
 function priceOf(p) {
-  if (CASH.test(p.simbolo)) return { c: 1, pc: 1, t: Date.now(), src: 'efectivo' };
-  const q = QUOTES[p.simbolo];
-  const sheetT = p.precio_fecha ? Date.parse(p.precio_fecha) : 0;
+  if (CASH.test(p.symbol)) return { c: 1, pc: 1, t: Date.now(), src: 'cash' };
+  const q = QUOTES[p.symbol];
+  const sheetT = p.price_date ? Date.parse(p.price_date) : 0;
   if (q && q.t >= sheetT) return { ...q, src: 'Finnhub' };
-  if (num(p.precio) > 0) return { c: num(p.precio), pc: num(p.cierre_anterior) || num(p.precio), t: sheetT, src: 'bot' };
+  if (num(p.price) > 0) return { c: num(p.price), pc: num(p.prev_close) || num(p.price), t: sheetT, src: 'bot' };
   return null;
 }
 
@@ -438,22 +572,22 @@ function shiftMonth(k) { const [y, m] = curMonth().split('-').map(Number); const
 
 /* ------------------------------------------------------------------ reglas de negocio */
 /** Reembolso (vigente) ligado a un movimiento. */
-function reembolsoDe(movId) { return live('reembolsos').find(r => r.ref === movId) || null; }
+function reembolsoDe(movId) { return live('reimbursements').find(r => r.ref === movId) || null; }
 /** Lo que el gasto te cuesta a ti: tu parte, y nada si te lo devuelven (MIT o un amigo). */
 function costeReal(m) {
-  if (m.borrado === '1' || m.tipo !== 'gasto') return 0;
+  if (m.deleted === '1' || m.type !== 'expense') return 0;
   const r = reembolsoDe(m.id);
-  if (r && r.estado !== 'no_reclamado') return 0;
-  return m.mi_parte !== '' && m.mi_parte != null ? num(m.mi_parte) : num(m.importe);
+  if (r && r.status !== 'not_claimed') return 0;
+  return m.my_share !== '' && m.my_share != null ? num(m.my_share) : num(m.amount);
 }
-function movsDelMes(month) { return live('movimientos').filter(m => (m.fecha || '').startsWith(month)); }
+function movsDelMes(month) { return live('transactions').filter(m => (m.date || '').startsWith(month)); }
 function sobreDelMes(month) {
-  const cats = aj('sobre_categorias'), pagos = aj('sobre_pagos') || [];
-  const desde = aj('sobre_desde') || '';
-  const M = movsDelMes(month).filter(m => m.tipo === 'gasto' && cats.includes(m.categoria) && m.viaje !== '1'
-    && (!pagos.length || pagos.includes(m.pago)) && m.fecha >= desde);
+  const cats = aj('budget_categories'), pagos = aj('budget_payments') || [];
+  const desde = aj('budget_start') || '';
+  const M = movsDelMes(month).filter(m => m.type === 'expense' && cats.includes(m.category) && m.trip !== '1'
+    && (!pagos.length || pagos.includes(m.payment)) && m.date >= desde);
   // como el bot: el mes en que empezó el sobre cuenta la mitad (desde la paga de ese día)
-  let budget = num(aj('sobre_mensual'));
+  let budget = num(aj('budget_monthly'));
   if (desde.slice(0, 7) === month && desde.slice(8) !== '01') budget *= 0.5;
   if (desde && month < desde.slice(0, 7)) budget = 0;
   return { gastado: M.reduce((s, m) => s + costeReal(m), 0), movs: M, budget };
@@ -477,16 +611,16 @@ const ico = (k, w = 2) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentC
 /** Subida/bajada con flecha además del color (no depender solo del color). */
 const delta = (v, txt) => `<span class="pp ${cls(v)}">${v > 0 ? ico('up', 2.6) : v < 0 ? ico('down', 2.6) : ''}${txt}</span>`;
 const CAT_ICONS = [
-  [/super|grocer|aliment|mercad/i, 'cart', 'blue'], [/restaur|bar|caf|comer|cena|comida/i, 'food', 'orange'],
-  [/transp|uber|taxi|gasol|coche|metro|tren/i, 'car', 'violet'], [/viaj|vuelo|hotel|avi[oó]n/i, 'plane', 'green'],
-  [/casa|alquil|hogar|rent|luz|factur|suminis|internet|tel[eé]f/i, 'home', 'blue'], [/compra|ropa|shop|amazon/i, 'bag', 'violet'],
-  [/trabajo|mit/i, 'work', 'gray'], [/salud|farmac|gym|deport|m[eé]dic/i, 'heart', 'orange'], [/ocio|entreten|suscrip|cine/i, 'bolt', 'orange'],
+  [/super|grocer|aliment|mercad/i, 'cart', 'blue'], [/restaur|\bbars?\b|caf|comer|cena|comida/i, 'food', 'orange'],
+  [/transp|uber|taxi|gasol|coche|metro|tren/i, 'car', 'violet'], [/viaj|vuelo|hotel|avi[oó]n|travel|flight/i, 'plane', 'green'],
+  [/casa|alquil|hogar|^rent|luz|factur|suminis|internet|tel[eé]f|phone|utilit|\bhome\b/i, 'home', 'blue'], [/compra|ropa|shop|amazon|cloth/i, 'bag', 'violet'],
+  [/trabajo|\bmit\b|work/i, 'work', 'gray'], [/salud|farmac|gym|deport|m[eé]dic|health|sport|running/i, 'heart', 'orange'], [/ocio|entreten|suscrip|subscri|leisure|cine/i, 'bolt', 'orange'],
 ];
 function catIcon(x) {
   let k = 'dot', h = 'gray';
-  if (x.tipo === 'ingreso') { k = 'in'; h = 'green'; }
-  else if (x.tipo === 'transferencia') { k = 'swap'; h = 'gray'; }
-  else { const m = CAT_ICONS.find(([re]) => re.test(x.categoria || '')); if (m) { k = m[1]; h = m[2]; } }
+  if (x.type === 'income') { k = 'in'; h = 'green'; }
+  else if (x.type === 'transfer') { k = 'swap'; h = 'gray'; }
+  else { const m = CAT_ICONS.find(([re]) => re.test(catLabel(x.category || ''))); if (m) { k = m[1]; h = m[2]; } }
   return `<div class="ci h-${h}">${ico(k)}</div>`;
 }
 function donut(size, parts, stroke, center = '') {
@@ -499,35 +633,35 @@ const monthShort = m => { const [y, mo] = m.split('-'); return `${MESES[+mo - 1]
 /** Selector de mes compacto (va en la cabecera, a la derecha del título). */
 const monthSel = m => `<div class="msel" role="group" aria-label="Month: ${monthLabel(m)}"><button onclick="shiftMonth(-1)" aria-label="Previous month">${ico('left')}</button><b aria-live="polite">${monthShort(m)}</b><button onclick="shiftMonth(1)" aria-label="Next month">${ico('right')}</button></div>`;
 const NAV = [
-  ['cartera', 'Portfolio', '<path d="M3 17l6-6 4 3 7-8"/>'],
-  ['movimientos', 'Transactions', '<path d="M4 7h12M4 12h16M4 17h10"/>'],
-  ['reembolsos', 'Reimbursements', '<path d="M20 12a8 8 0 1 1-2.4-5.7M20 4v4h-4"/>', 'Reimb.'],   // short label: the full one doesn't fit the dock at 375 px
-  ['resumen', 'Summary', '<path d="M6 20v-8M12 20V5M18 20v-6"/>'],
+  ['portfolio', 'Portfolio', '<path d="M3 17l6-6 4 3 7-8"/>'],
+  ['transactions', 'Transactions', '<path d="M4 7h12M4 12h16M4 17h10"/>'],
+  ['reimbursements', 'Reimbursements', '<path d="M20 12a8 8 0 1 1-2.4-5.7M20 4v4h-4"/>', 'Reimb.'],   // short label: the full one doesn't fit the dock at 375 px
+  ['summary', 'Summary', '<path d="M6 20v-8M12 20V5M18 20v-6"/>'],
 ];
 function renderNav() {
   document.getElementById('nav').innerHTML = NAV.map(([k, l, svg, sh]) =>
     `<button class="${UI.tab === k ? 'on' : ''}" ${UI.tab === k ? 'aria-current="page"' : ''} aria-label="${l}" onclick="go('${k}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${svg}</svg><span aria-hidden="true">${sh || l}</span></button>`).join('');
 }
-function go(t) { UI.tab = t; save(LS.ui, UI); window.scrollTo(0, 0); render(); if (t === 'cartera') refreshQuotes(false); }
+function go(t) { UI.tab = t; save(LS.ui, UI); window.scrollTo(0, 0); render(); if (t === 'portfolio') refreshQuotes(false); }
 function fabClick() {
-  if (UI.tab === 'cartera') editPos(null);
-  else if (UI.tab === 'reembolsos') editReemb(null);
+  if (UI.tab === 'portfolio') editPos(null);
+  else if (UI.tab === 'reimbursements') editReemb(null);
   else editMov(null);
 }
 function render() {
   renderNav(); updateSyncBadge();
   document.getElementById('title').textContent = NAV.find(n => n[0] === UI.tab)[1];
   // en Movimientos y Resumen el selector de mes va en la cabecera; el "+" siempre visible (en Resumen añade un movimiento)
-  document.getElementById('hx').innerHTML = UI.tab === 'movimientos' || UI.tab === 'resumen' ? monthSel(curMonth()) : '';
-  document.getElementById('fab').setAttribute('aria-label', UI.tab === 'cartera' ? 'Add position' : UI.tab === 'reembolsos' ? 'Add reimbursement' : 'Add transaction');
-  const v = { cartera: viewCartera, movimientos: viewMovs, reembolsos: viewReembs, resumen: viewResumen }[UI.tab];
+  document.getElementById('hx').innerHTML = UI.tab === 'transactions' || UI.tab === 'summary' ? monthSel(curMonth()) : '';
+  document.getElementById('fab').setAttribute('aria-label', UI.tab === 'portfolio' ? 'Add position' : UI.tab === 'reimbursements' ? 'Add reimbursement' : 'Add transaction');
+  const v = { portfolio: viewCartera, transactions: viewMovs, reimbursements: viewReembs, summary: viewResumen }[UI.tab];
   document.getElementById('main').innerHTML = v();
 }
 
 /* los gráficos se dibujan al ancho real de la tarjeta: se rehacen si cambia el ancho */
 let lastW = innerWidth, rzT = null;
 addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => {
-  if (innerWidth !== lastW) { lastW = innerWidth; if (UI.tab === 'cartera' || UI.tab === 'resumen') render(); } }, 200); });
+  if (innerWidth !== lastW) { lastW = innerWidth; if (UI.tab === 'portfolio' || UI.tab === 'summary') render(); } }, 200); });
 /** Ancho útil dentro de una tarjeta (main − márgenes − relleno de la tarjeta). */
 function chartW() { const m = document.getElementById('main'); return Math.max(240, Math.round((m && m.clientWidth ? m.clientWidth : innerWidth) - 64)); }
 /** Marcas "redondas" para el eje: devuelve [lo, hi, paso]. */
@@ -550,31 +684,35 @@ const endDot = (x, y) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1
 
 /* ------------------------------------------------------------------ CARTERA */
 function viewCartera() {
-  const P = live('posiciones');
+  const P = live('positions');
   if (!P.length) return `<div class="card empty">No positions yet.<br><br>
     They arrive from the bot when you sync, or add them with <b>+</b>.</div>`;
   let total = 0, prev = 0, coste = 0, lastT = 0, srcs = new Set();
   const rows = P.map(p => {
-    const q = priceOf(p), n = num(p.cantidad);
-    const val = q ? q.c * n : 0, pv = q ? q.pc * n : 0, c = num(p.coste);
+    const q = priceOf(p), n = num(p.quantity);
+    const val = q ? q.c * n : 0, pv = q ? q.pc * n : 0, c = num(p.cost);
     total += val; prev += pv; coste += c || val;
-    if (q) { lastT = Math.max(lastT, q.t); if (q.src !== 'efectivo') srcs.add(q.src); }
+    if (q) { lastT = Math.max(lastT, q.t); if (q.src !== 'cash') srcs.add(q.src); }
     return { p, q, n, val, day: val - pv, dayPct: pv ? (val / pv - 1) * 100 : 0, gain: c ? val - c : null, gainPct: c ? (val / c - 1) * 100 : null };
   }).sort((a, b) => b.val - a.val);
-  const day = total - prev, gain = total - coste;
-  const obj = aj('objetivos') || {};
+  const day = total - prev;
+  const obj = aj('targets') || {};
   const buckets = Object.entries(obj.buckets || {});
-  const bySym = {}; rows.forEach(r => bySym[r.p.simbolo] = r.val);
+  const bySym = {}; rows.forEach(r => bySym[r.p.symbol] = r.val);
   let used = new Set();
   const bk = buckets.map(([name, b]) => {
     const v = (b.symbols || []).reduce((s, x) => { used.add(x); return s + (bySym[x] || 0); }, 0);
     return { name, target: b.target_pct, pct: total ? v / total * 100 : 0 };
   });
-  const otros = rows.filter(r => !used.has(r.p.simbolo)).reduce((s, r) => s + r.val, 0);
+  const otros = rows.filter(r => !used.has(r.p.symbol)).reduce((s, r) => s + r.val, 0);
   if (otros > 0 && buckets.length) bk.push({ name: 'Ungrouped', target: 0, pct: otros / total * 100 });
   const band = obj.drift_band_relative || 0.05;
-  const H = live('historial').filter(h => h.fecha && num(h.valor) > 0).sort((a, b) => a.fecha.localeCompare(b.fecha));
-  const hc = heroChart(H);
+  const S = valueSeries(total);
+  const hc = heroChart(S);
+  // Gain / Return cards: all-time, same definition as "All" on the chart (value − money deposited);
+  // without deposit history, against the cost of the positions
+  const allR = S.length ? rangeReturn(S, true) : null, byDep = !!(allR && allR.pct != null);
+  const gain = byDep ? allR.gain : total - coste, gainPct = byDep ? allR.pct : coste ? gain / coste * 100 : 0;
 
   const dayP = prev ? (total / prev - 1) * 100 : 0;
   const COLS = ['var(--acc)', 'var(--soft)', 'var(--text)', '#8FA3BF', 'var(--warn)', 'var(--pos)'];
@@ -590,8 +728,8 @@ function viewCartera() {
         <button class="mini" onclick="refreshQuotes(true)">${ico('refresh')}Prices</button>
       </div>
     </div>
-    <div class="card tile"><div class="lbl">Gain</div><b class="${cls(gain)}">${fmtS(gain)}</b><small>invested ${fmt$(coste)}</small></div>
-    <div class="card tile"><div class="lbl">Return</div><b class="${cls(gain)}">${pct(coste ? gain / coste * 100 : 0)}</b><small>on amount invested</small></div>
+    <div class="card tile"><div class="lbl">Gain</div><b class="${cls(gain)}">${fmtS(gain)}</b><small>${byDep ? `deposited ${fmt$(num(S.at(-1).contributed))}` : `invested ${fmt$(coste)}`}</small></div>
+    <div class="card tile"><div class="lbl">Return</div><b class="${cls(gain)}">${pct(gainPct)}</b><small>${byDep ? 'all time · excl. deposits' : 'on amount invested'}</small></div>
     ${bk.length ? `<div class="card span2"><div class="lbl" style="margin-bottom:8px">Allocation vs target</div>
       <div class="alloc">${donut(84, bk.filter(b => b.pct > 0).map(b => [b.pct / 100, COLS[bk.indexOf(b) % COLS.length]]), 14)}
       <div class="lg">${bk.map((b, i) => {
@@ -604,114 +742,140 @@ function viewCartera() {
   <h2>Positions</h2>
   <div class="list">${rows.map(r => `
     <div class="item" onclick="editPos('${esc(r.p.id)}')">
-      <div class="sym">${esc(r.p.simbolo.slice(0, 5))}</div>
-      <div class="grow"><div class="t ell">${esc(r.p.nombre || r.p.simbolo)}</div>
+      <div class="sym">${esc(r.p.symbol.slice(0, 5))}</div>
+      <div class="grow"><div class="t ell">${esc(r.p.name || r.p.symbol)}</div>
         <div class="s ell">${r.n.toLocaleString('en-US', { maximumFractionDigits: 3 })} × ${r.q ? fmt$(r.q.c, 2) : '—'}${r.gain != null ? ` · <span class="${cls(r.gain)}">${fmtS(r.gain)}</span>` : ''}</div></div>
       <div class="right"><div class="amt">${fmt$(r.val)}</div>
-        <div style="margin-top:3px">${CASH.test(r.p.simbolo) ? '<span class="small muted">cash</span>' : delta(r.dayPct, Math.abs(r.dayPct).toFixed(2) + '%')}</div></div>
+        <div style="margin-top:3px">${CASH.test(r.p.symbol) ? '<span class="small muted">cash</span>' : delta(r.dayPct, Math.abs(r.dayPct).toFixed(2) + '%')}</div></div>
     </div>`).join('')}</div>`;
 }
-/* El historial viene de los extractos (mensual): solo rangos que los datos pueden llenar. */
-const RANGES = [['3M', '3 months', 3, '3M'], ['6M', '6 months', 6, '6M'], ['1A', '12 months', 12, '1Y'], ['Todo', 'All history', 0, 'All']];
-function histRange(H, months) {
-  if (!months) return { pts: H, ok: H.length >= 2 };
-  const d = new Date(H.at(-1).fecha + 'T12:00'); d.setDate(1); d.setMonth(d.getMonth() - months);
-  const from = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-  const pts = H.filter(h => h.fecha.slice(0, 7) >= from);
-  // solo si el historial llega hasta el principio del rango (si no, sería igual que "Todo")
-  return { pts, ok: pts.length >= 2 && H[0].fecha.slice(0, 7) <= from };
+/* History comes from the monthly statements (value and money contributed at each month-end); the
+   chart ends at today's live value. Only ranges the data can fill are offered. */
+const RANGES = [['3M', '3 months', 3, '3M'], ['6M', '6 months', 6, '6M'], ['1Y', '12 months', 12, '1Y'], ['All', 'All history', 0, 'All']];
+/** Month-end history plus a live point (today's value, contributions as of the last statement). */
+function valueSeries(total) {
+  const H = live('history').filter(h => h.date && num(h.value) > 0).sort((a, b) => a.date.localeCompare(b.date))
+    .map(h => ({ date: h.date, value: num(h.value), contributed: num(h.contributed) }));
+  if (total > 0 && (!H.length || H.at(-1).date < today()))
+    H.push({ date: today(), value: total, contributed: H.length ? H.at(-1).contributed : 0, live: true });
+  return H;
+}
+function histRange(S, months) {
+  if (!months) return { pts: S, ok: S.length >= 2 };
+  // start: the last point at (or a few days after) "end − N months", so the range spans at least N months;
+  // only if the history reaches that far back (otherwise it would be the same as "All")
+  const t = new Date(S.at(-1).date + 'T12:00'); t.setMonth(t.getMonth() - months);
+  let best = -1;
+  for (let i = 0; i < S.length - 1; i++) if (Date.parse(S[i].date + 'T12:00') <= +t + 3 * 864e5) best = i;
+  const ok = best >= 0 && +t - Date.parse(S[best].date + 'T12:00') <= 35 * 864e5;
+  return { pts: ok ? S.slice(best) : S, ok };
+}
+/** Investment return between the first and last point, not counting deposits.
+   Range: Modified Dietz, gain = ΔV − ΔC, on V_start + ½·ΔC.  All: (V_end − C_end) / C_end.
+   pct is null when there is no deposit data (gain is then the plain change in value). */
+function rangeReturn(P, all) {
+  const a = P[0], b = P.at(-1), V0 = a.value, V1 = b.value, C0 = a.contributed, C1 = b.contributed;
+  if (!(C1 > 0) || (!all && !(C0 > 0))) return { gain: V1 - V0, pct: null, noDep: true };
+  if (all) return { gain: V1 - C1, pct: (V1 - C1) / C1 * 100 };
+  const g = (V1 - V0) - (C1 - C0), den = V0 + 0.5 * (C1 - C0);
+  return { gain: g, pct: den > 0 ? g / den * 100 : null };
 }
 const fmtMY = f => `${MESES[+f.slice(5, 7) - 1].slice(0, 3)} ${f.slice(0, 4)}`;
-/** Bloque protagonista: valor de la cartera con área + línea, aportado discontinuo, escala a la derecha. */
-function heroChart(H) {
-  if (H.length < 2) return { top: '', body: `<div class="chart-empty">${ico('trend')}<div>No history to chart yet.<br>It will fill in with the monthly statements.</div></div>` };
-  const R = RANGES.map(([k, l, mo, t]) => ({ k, l, t, ...histRange(H, mo) }));
-  const sel = R.find(r => r.k === UI.range && r.ok) || R.find(r => r.k === '1A' && r.ok && !UI.range) || R.at(-1);
-  const P = sel.pts, n = P.length;
-  const xs = P.map(h => num(h.valor)), ap = P.map(h => num(h.aportado)), hasAp = ap.every(v => v > 0);
+/** Hero block: portfolio value (area + line), contributed (dashed), scale on the right. */
+function heroChart(S) {
+  if (S.length < 2) return { top: '', body: `<div class="chart-empty">${ico('trend')}<div>No history to chart yet.<br>It will fill in with the monthly statements.</div></div>` };
+  const R = RANGES.map(([k, l, mo, t]) => ({ k, l, t, all: !mo, ...histRange(S, mo) }));
+  const sel = R.find(r => r.k === UI.range && r.ok) || R.find(r => r.k === '1Y' && r.ok && !UI.range) || R.at(-1);
+  const P = sel.pts, n = P.length, isLive = !!P[n - 1].live;
+  const xs = P.map(h => h.value), ap = P.map(h => h.contributed), hasAp = ap.every(v => v > 0);
   const W = chartW(), padR = 50, pw = W - padR, top = 10, plotH = 140, bot = top + plotH;
   const [lo, hi, step] = niceScale(Math.min(...xs, ...(hasAp ? ap : [])), Math.max(...xs, ...(hasAp ? ap : [])));
-  const X = i => i / (n - 1) * pw, Y = v => bot - (v - lo) / ((hi - lo) || 1) * plotH;
+  // x by date (month-ends are evenly spaced; the live point sits where today is)
+  const t0 = Date.parse(P[0].date), t1 = Date.parse(P[n - 1].date);
+  const X = i => (t1 > t0 ? (Date.parse(P[i].date) - t0) / (t1 - t0) : i / (n - 1)) * pw, Y = v => bot - (v - lo) / ((hi - lo) || 1) * plotH;
   const line = a => a.map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join(' ');
   let grid = '';
   for (let v = lo; v <= hi + step / 2; v += step) {
     const y = Y(v);
     grid += `<path d="M0 ${y.toFixed(1)}H${pw}" stroke="var(--line)" stroke-width="1"/><text x="${W}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="var(--muted)">${fmtK(v, step)}</text>`;
   }
-  const mid = Math.floor((n - 1) / 2), ly = bot + 20;
-  const xl = `<text x="0" y="${ly}" fill="var(--muted)">${fmtMY(P[0].fecha)}</text>`
-    + (n >= 3 && X(mid) > 90 && pw - X(mid) > 90 ? `<text x="${X(mid).toFixed(1)}" y="${ly}" text-anchor="middle" fill="var(--muted)">${fmtMY(P[mid].fecha)}</text>` : '')
-    + `<text x="${pw}" y="${ly}" text-anchor="end" fill="var(--acc-tx)" font-weight="600">${fmtMY(P[n - 1].fecha)}</text>`;
+  const mid = Math.floor((n - 1) / 2), ly = bot + 20, endL = isLive ? 'Today' : fmtMY(P[n - 1].date);
+  const xl = `<text x="0" y="${ly}" fill="var(--muted)">${fmtMY(P[0].date)}</text>`
+    + (n >= 3 && X(mid) > 90 && pw - X(mid) > 90 ? `<text x="${X(mid).toFixed(1)}" y="${ly}" text-anchor="middle" fill="var(--muted)">${fmtMY(P[mid].date)}</text>` : '')
+    + `<text x="${pw}" y="${ly}" text-anchor="end" fill="var(--acc-tx)" font-weight="600">${endL}</text>`;
   const ex = X(n - 1), ey = Y(xs[n - 1]);
-  const ch = xs[0] ? (xs[n - 1] / xs[0] - 1) * 100 : 0;
-  const label = `Portfolio value over ${sel.l.toLowerCase()}: from ${fmt$(xs[0])} in ${fmtMY(P[0].fecha)} to ${fmt$(xs[n - 1])} in ${fmtMY(P[n - 1].fecha)}${hasAp ? `; contributed ${fmt$(ap[n - 1])}` : ''}`;
+  const rr = rangeReturn(P, sel.all), noDep = !!rr.noDep;
+  const cap = noDep ? 'change in value · incl. deposits' : 'return · excl. deposits';
+  const figs = `${rr.pct != null ? `${pct(rr.pct)} · ` : ''}<span class="usd">${fmtS(rr.gain)}</span>`;
+  const label = `Portfolio value over ${sel.l.toLowerCase()}: from ${fmt$(xs[0])} in ${fmtMY(P[0].date)} to ${fmt$(xs[n - 1])} ${isLive ? 'today' : 'in ' + fmtMY(P[n - 1].date)}${hasAp ? `; contributed ${fmt$(ap[n - 1])}` : ''}`;
   const svg = `<svg class="chart" width="${W}" height="${bot + 26}" viewBox="0 0 ${W} ${bot + 26}" role="img" aria-label="${esc(label)}">
     <defs><linearGradient id="cg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--acc)" stop-opacity=".24"/><stop offset="1" stop-color="var(--acc)" stop-opacity="0"/></linearGradient></defs>
     ${grid}<path d="${line(xs)} L${pw} ${bot} L0 ${bot}Z" fill="url(#cg)"/>
     ${hasAp ? `<path d="${line(ap)}" fill="none" stroke="var(--muted)" stroke-width="1.75" stroke-dasharray="4 4"/>` : ''}
     <path d="${line(xs)}" fill="none" stroke="var(--acc)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
     ${dash(ex, ey + 10, bot)}${endDot(ex, ey)}${xl}</svg>`;
+  const why = noDep ? `${sel.l}: ${cap}` : `${sel.l}: investment return${rr.pct != null ? ' ' + pct(rr.pct) : ''}, ${fmtS(rr.gain)}, not counting money you deposited`;
   return {
-    top: `<div class="r"><div class="lbl">${sel.l}</div><div class="chg ${cls(ch)}">${ch > 0 ? ico('up', 2.6) : ch < 0 ? ico('down', 2.6) : ''}${Math.abs(ch).toFixed(2)}%</div></div>`,
+    top: `<div class="r" role="group" aria-label="${esc(why)}" title="${esc(why)}"><div class="lbl">${sel.l}</div><div class="chg ${cls(rr.gain)}">${figs}</div><div class="cap">${cap}</div></div>`,
     body: `${svg}
-    <div class="legend"><span><i class="ln"></i>Value</span>${hasAp ? '<span><i class="ln dash"></i>Contributed</span>' : ''}<span class="grow right">end of each month</span></div>
+    <div class="legend"><span><i class="ln"></i>Value</span>${hasAp ? '<span><i class="ln dash"></i>Contributed</span>' : ''}<span class="grow right">${isLive ? 'month-ends · today' : 'end of each month'}</span></div>
     <div class="ranges" role="group" aria-label="Chart range">${R.map(r => `<button class="${r === sel ? 'on' : ''}" aria-pressed="${r === sel}" ${r.ok ? '' : 'disabled title="Not enough history yet"'} aria-label="${r.l}${r.ok ? '' : ' (not enough data)'}" onclick="UI.range='${r.k}';save(LS.ui,UI);render()">${r.t}</button>`).join('')}</div>`,
   };
 }
 function editPos(id) {
-  const p = id ? DB.posiciones[id] : { id: newId('p'), simbolo: '', nombre: '', cantidad: '', coste: '', precio: '', cuenta: 'Fidelity' };
+  const p = id ? DB.positions[id] : { id: newId('p'), symbol: '', name: '', quantity: '', cost: '', price: '', account: 'Fidelity' };
   const q = id ? priceOf(p) : null;
-  openSheet(id ? p.simbolo : 'New position', `
-    ${p.origen && p.origen !== 'app' ? `<div class="small muted">From the bot (${esc(p.cuenta || 'Fidelity')}). If you change it here, the bot won't overwrite it.</div>` : ''}
-    <div class="grid2"><div><label class="f">Symbol</label><input id="ps" value="${esc(p.simbolo)}" autocapitalize="characters" placeholder="NVDA"></div>
-    <div><label class="f">Account</label><input id="pc" value="${esc(p.cuenta || '')}"></div></div>
-    <label class="f">Name</label><input id="pn" value="${esc(p.nombre)}" placeholder="NVIDIA">
-    <div class="grid2"><div><label class="f">Shares</label><input id="pq" inputmode="decimal" value="${esc(p.cantidad)}"></div>
-    <div><label class="f">Total cost ($)</label><input id="pk" inputmode="decimal" value="${esc(p.coste)}"></div></div>
-    ${q ? `<div class="small muted" style="margin-top:10px">Price ${fmt$(q.c, 2)} (${q.src === 'efectivo' ? 'cash' : q.src}) · value ${fmt$(q.c * num(p.cantidad))}</div>` : ''}
-    <div class="btns">${id ? `<button class="btn danger" onclick="delRow('posiciones','${esc(id)}')">Delete</button>` : ''}
+  openSheet(id ? p.symbol : 'New position', `
+    ${p.source && p.source !== 'app' ? `<div class="small muted">From the bot (${esc(p.account || 'Fidelity')}). If you change it here, the bot won't overwrite it.</div>` : ''}
+    <div class="grid2"><div><label class="f">Symbol</label><input id="ps" value="${esc(p.symbol)}" autocapitalize="characters" placeholder="NVDA"></div>
+    <div><label class="f">Account</label><input id="pc" value="${esc(p.account || '')}"></div></div>
+    <label class="f">Name</label><input id="pn" value="${esc(p.name)}" placeholder="NVIDIA">
+    <div class="grid2"><div><label class="f">Shares</label><input id="pq" inputmode="decimal" value="${esc(p.quantity)}"></div>
+    <div><label class="f">Total cost ($)</label><input id="pk" inputmode="decimal" value="${esc(p.cost)}"></div></div>
+    ${q ? `<div class="small muted" style="margin-top:10px">Price ${fmt$(q.c, 2)} (${q.src}) · value ${fmt$(q.c * num(p.quantity))}</div>` : ''}
+    <div class="btns">${id ? `<button class="btn danger" onclick="delRow('positions','${esc(id)}')">Delete</button>` : ''}
     <button class="btn" onclick="savePos('${esc(p.id)}')">Save</button></div>`);
 }
 function savePos(id) {
   const g = k => document.getElementById(k).value.trim();
   if (!g('ps')) return toast('Symbol is missing');
-  put('posiciones', { id, simbolo: g('ps').toUpperCase(), nombre: g('pn'), cantidad: g('pq'), coste: g('pk'), cuenta: g('pc') });
+  put('positions', { id, symbol: g('ps').toUpperCase(), name: g('pn'), quantity: g('pq'), cost: g('pk'), account: g('pc') });
   closeSheet(); render(); refreshQuotes(true);
 }
 function delRow(tab, id) {
   if (!confirm('Delete?')) return;
-  put(tab, { id, borrado: '1' });
-  if (tab === 'movimientos') { const r = reembolsoDe(id); if (r && r.origen === 'app') put('reembolsos', { id: r.id, borrado: '1' }); }
+  put(tab, { id, deleted: '1' });
+  if (tab === 'transactions') { const r = reembolsoDe(id); if (r && r.source === 'app') put('reimbursements', { id: r.id, deleted: '1' }); }
   closeSheet(); render();
 }
 
 /* ------------------------------------------------------------------ MOVIMIENTOS */
-const FILTERS = [['todo', 'All'], ['gasto', 'Expenses'], ['ingreso', 'Income'], ['transferencia', 'Transfers'],
-  ['reemb', 'Reimbursable'], ['otros', 'Uncategorized'], ['manual', 'Added manually']];
+const FILTERS = [['all', 'All'], ['expense', 'Expenses'], ['income', 'Income'], ['transfer', 'Transfers'],
+  ['reimbursable', 'Reimbursable'], ['uncategorized', 'Uncategorized'], ['manual', 'Added manually']];
 function viewMovs() {
   const m = curMonth(), q = (UI.q || '').toLowerCase();
   let M = movsDelMes(m);
   const f = UI.filter;
-  if (f === 'gasto' || f === 'ingreso' || f === 'transferencia') M = M.filter(x => x.tipo === f);
-  if (f === 'reemb') M = M.filter(x => reembolsoDe(x.id));
-  if (f === 'otros') M = M.filter(x => !x.categoria || x.categoria === 'Otros');
-  if (f === 'manual') M = M.filter(x => x.origen === 'app');
-  if (q) M = M.filter(x => `${x.concepto} ${x.categoria} ${catLabel(x.categoria)} ${x.pago} ${payLabel(x.pago)} ${x.nota} ${x.importe}`.toLowerCase().includes(q));
-  M.sort((a, b) => (b.fecha + b.id).localeCompare(a.fecha + a.id));
+  if (f === 'expense' || f === 'income' || f === 'transfer') M = M.filter(x => x.type === f);
+  if (f === 'reimbursable') M = M.filter(x => reembolsoDe(x.id));
+  if (f === 'uncategorized') M = M.filter(x => !x.category || catLabel(x.category) === 'Other');
+  if (f === 'manual') M = M.filter(x => x.source === 'app');
+  if (q) M = M.filter(x => `${x.description} ${catLabel(x.category)} ${payLabel(x.payment)} ${x.note} ${x.amount}`.toLowerCase().includes(q));
+  M.sort((a, b) => (b.date + b.id).localeCompare(a.date + a.id));
   const gastos = M.reduce((s, x) => s + costeReal(x), 0);
-  const ingresos = M.filter(x => x.tipo === 'ingreso').reduce((s, x) => s + num(x.importe), 0);
+  const ingresos = M.filter(x => x.type === 'income').reduce((s, x) => s + num(x.amount), 0);
   let html = '', lastDay = '';
   for (const x of M) {
-    if (x.fecha !== lastDay) { if (lastDay) html += '</div>'; html += `<div class="daysep">${dayLabel(x.fecha)}</div><div class="list">`; lastDay = x.fecha; }
+    if (x.date !== lastDay) { if (lastDay) html += '</div>'; html += `<div class="daysep">${dayLabel(x.date)}</div><div class="list">`; lastDay = x.date; }
     html += movRow(x);
   }
   if (lastDay) html += '</div>';
-  const porCobrar = live('reembolsos').filter(r => r.estado === 'pendiente').reduce((s, r) => s + num(r.importe), 0);
+  const porCobrar = live('reimbursements').filter(r => r.status === 'pending').reduce((s, r) => s + num(r.amount), 0);
   return `
   <div class="card kpis">
     <div><div class="lbl">Spent</div><b>${fmt$(gastos)}</b></div>
     <div><div class="lbl">Income</div><b class="pos">${fmt$(ingresos)}</b></div>
-    <button onclick="go('reembolsos')" aria-label="Owed to you ${fmt$(porCobrar)}: see reimbursements"><div class="lbl">Owed to you</div><b style="color:var(--acc-tx)">${fmt$(porCobrar)}</b></button>
+    <button onclick="go('reimbursements')" aria-label="Owed to you ${fmt$(porCobrar)}: see reimbursements"><div class="lbl">Owed to you</div><b style="color:var(--acc-tx)">${fmt$(porCobrar)}</b></button>
   </div>
   <input type="search" aria-label="Search transactions" placeholder="Search description, category, amount…" value="${esc(UI.q || '')}" oninput="UI.q=this.value;rerenderList()" style="margin:0 0 10px">
   <div class="scroller">${FILTERS.map(([k, l]) => `<button class="chip ${f === k ? 'on' : ''}" onclick="UI.filter='${k}';save(LS.ui,UI);render()">${l}</button>`).join('')}</div>
@@ -721,77 +885,77 @@ let rlT = null;
 function rerenderList() { clearTimeout(rlT); rlT = setTimeout(() => { const y = scrollY; render(); const s = document.querySelector('input[type=search]'); s.focus(); s.setSelectionRange(s.value.length, s.value.length); scrollTo(0, y); }, 150); }
 function movRow(x) {
   const r = reembolsoDe(x.id);
-  const imp = num(x.importe), mine = x.mi_parte !== '' && x.mi_parte != null;
-  const sign = x.tipo === 'ingreso' ? 'pos' : '';
+  const imp = num(x.amount), mine = x.my_share !== '' && x.my_share != null;
+  const sign = x.type === 'income' ? 'pos' : '';
   const badges = [
-    r ? (r.estado === 'cobrado' ? `<span class="badge pos">${ico('check', 2.6)}${esc(payerLabel(r.paga))} · paid</span>` : r.estado === 'no_reclamado' ? `<span class="badge">not claimed</span>` : `<span class="badge acc">${ico('clock', 2.4)}${esc(payerLabel(r.paga))} · pending</span>`) : '',
-    mine ? `<span class="badge">Your share ${fmt$(num(x.mi_parte), 2)}</span>` : '',
-    x.viaje === '1' ? '<span class="badge">trip</span>' : '',
-    x.origen === 'app' ? '<span class="badge">manual</span>' : '',
+    r ? (r.status === 'paid' ? `<span class="badge pos">${ico('check', 2.6)}${esc(payerLabel(r.payer))} · paid</span>` : r.status === 'not_claimed' ? `<span class="badge">not claimed</span>` : `<span class="badge acc">${ico('clock', 2.4)}${esc(payerLabel(r.payer))} · pending</span>`) : '',
+    mine ? `<span class="badge">Your share ${fmt$(num(x.my_share), 2)}</span>` : '',
+    x.trip === '1' ? '<span class="badge">trip</span>' : '',
+    x.source === 'app' ? '<span class="badge">manual</span>' : '',
   ].join('');
   return `<div class="item" onclick="editMov('${esc(x.id)}')">
     ${catIcon(x)}
-    <div class="grow"><div class="t ell">${esc(x.concepto || '—')}</div>
-      <div class="s ell">${esc(payLabel(x.pago || x.cuenta) || '—')} · ${esc(x.categoria ? catLabel(x.categoria) : 'Uncategorized')}</div>${badges ? `<div>${badges}</div>` : ''}</div>
-    <div class="right"><div class="amt ${sign}">${x.tipo === 'ingreso' ? '+' : ''}${fmt$(imp, 2)}</div></div></div>`;
+    <div class="grow"><div class="t ell">${esc(x.description || '—')}</div>
+      <div class="s ell">${esc(payLabel(x.payment || x.account) || '—')} · ${esc(x.category ? catLabel(x.category) : 'Uncategorized')}</div>${badges ? `<div>${badges}</div>` : ''}</div>
+    <div class="right"><div class="amt ${sign}">${x.type === 'income' ? '+' : ''}${fmt$(imp, 2)}</div></div></div>`;
 }
 
 let EDIT = null;   // movimiento abierto en la hoja
 function editMov(id) {
-  EDIT = id ? { ...DB.movimientos[id] } : { id: newId('m'), fecha: today(), concepto: '', importe: '', tipo: 'gasto', categoria: '',
-    pago: localStorage.getItem('fin.lastPago') || aj('pagos')[0], cuenta: '', viaje: '', mi_parte: '', nota: '', origen: 'app', _new: true };
+  EDIT = id ? { ...DB.transactions[id] } : { id: newId('m'), date: today(), description: '', amount: '', type: 'expense', category: '',
+    payment: localStorage.getItem(LS.lastPayment) || aj('payments')[0], account: '', trip: '', my_share: '', note: '', source: 'app', _new: true };
   drawMov();
 }
 function drawMov() {
-  const x = EDIT, bank = x.origen && x.origen !== 'app';
-  const cats = aj(x.tipo === 'ingreso' ? 'categorias_ingreso' : x.tipo === 'transferencia' ? 'categorias_transferencia' : 'categorias_gasto');
-  const allCats = x.categoria && !cats.includes(x.categoria) ? [...cats, x.categoria] : cats;
-  const pagos = aj('pagos'), allPagos = x.pago && !pagos.includes(x.pago) ? [...pagos, x.pago] : pagos;
+  const x = EDIT, bank = x.source && x.source !== 'app';
+  const cats = aj(x.type === 'income' ? 'income_categories' : x.type === 'transfer' ? 'transfer_categories' : 'expense_categories');
+  const allCats = x.category && !cats.includes(x.category) ? [...cats, x.category] : cats;
+  const pagos = aj('payments'), allPagos = x.payment && !pagos.includes(x.payment) ? [...pagos, x.payment] : pagos;
   const r = x._new ? (x._reemb || null) : reembolsoDe(x.id);
-  const rk = r && r.estado !== 'no_reclamado' ? (r.paga === 'MIT' ? 'MIT' : 'amigo') : 'no';
+  const rk = r && r.status !== 'not_claimed' ? (r.payer === 'MIT' ? 'MIT' : 'friend') : 'no';
   openSheet(x._new ? 'New transaction' : 'Transaction', `
-    <div class="seg">${['gasto', 'ingreso', 'transferencia'].map(t => `<button class="${x.tipo === t ? 'on' : ''}" onclick="setMov('tipo','${t}')">${TIPO_EN[t]}</button>`).join('')}</div>
+    <div class="seg">${['expense', 'income', 'transfer'].map(t => `<button class="${x.type === t ? 'on' : ''}" onclick="setMov('type','${t}')">${TYPE_LABEL[t]}</button>`).join('')}</div>
     <div class="grid2">
-      <div><label class="f">Amount ($)</label><input id="mi" inputmode="decimal" value="${esc(x.importe)}" ${bank ? 'readonly' : ''} onchange="setMov('importe',this.value)" placeholder="0.00"></div>
-      <div><label class="f">Date</label><input id="mf" type="date" value="${esc(x.fecha)}" ${bank ? 'readonly' : ''} onchange="setMov('fecha',this.value)"></div>
+      <div><label class="f">Amount ($)</label><input id="mi" inputmode="decimal" value="${esc(x.amount)}" ${bank ? 'readonly' : ''} onchange="setMov('amount',this.value)" placeholder="0.00"></div>
+      <div><label class="f">Date</label><input id="mf" type="date" value="${esc(x.date)}" ${bank ? 'readonly' : ''} onchange="setMov('date',this.value)"></div>
     </div>
-    <label class="f">Description</label><input id="mc" value="${esc(x.concepto)}" onchange="setMov('concepto',this.value)" placeholder="Groceries, dinner…">
-    ${bank ? `<div class="tiny muted" style="margin-top:6px">From the bank (${esc(payLabel(x.cuenta || x.pago))}): amount and date can't be changed; use “Your share” if you paid for others.</div>` : ''}
+    <label class="f">Description</label><input id="mc" value="${esc(x.description)}" onchange="setMov('description',this.value)" placeholder="Groceries, dinner…">
+    ${bank ? `<div class="tiny muted" style="margin-top:6px">From the bank (${esc(payLabel(x.account || x.payment))}): amount and date can't be changed; use “Your share” if you paid for others.</div>` : ''}
     <label class="f">Category</label>
-    <div class="chips">${allCats.map(c => `<button class="chip ${x.categoria === c ? 'on' : ''}" onclick="setMov('categoria',${esc(JSON.stringify(c))})">${esc(catLabel(c))}</button>`).join('')}</div>
+    <div class="chips">${allCats.map(c => `<button class="chip ${x.category === c ? 'on' : ''}" onclick="setMov('category',${esc(JSON.stringify(c))})">${esc(catLabel(c))}</button>`).join('')}</div>
     <label class="f">Paid with</label>
-    <div class="chips">${allPagos.map(c => `<button class="chip ${x.pago === c ? 'on' : ''}" onclick="setMov('pago',${esc(JSON.stringify(c))})">${esc(payLabel(c))}</button>`).join('')}</div>
-    ${x.tipo === 'gasto' ? `
+    <div class="chips">${allPagos.map(c => `<button class="chip ${x.payment === c ? 'on' : ''}" onclick="setMov('payment',${esc(JSON.stringify(c))})">${esc(payLabel(c))}</button>`).join('')}</div>
+    ${x.type === 'expense' ? `
     <label class="f">Getting paid back?</label>
-    <div class="seg">${[['no', 'No'], ['MIT', 'MIT'], ['amigo', 'A friend']].map(([k, l]) => `<button class="${rk === k ? 'on' : ''}" onclick="setReembKind('${k}')">${l}</button>`).join('')}</div>
+    <div class="seg">${[['no', 'No'], ['MIT', 'MIT'], ['friend', 'A friend']].map(([k, l]) => `<button class="${rk === k ? 'on' : ''}" onclick="setReembKind('${k}')">${l}</button>`).join('')}</div>
     ${r && rk !== 'no' ? `
       <div class="row" style="margin-top:10px;gap:8px">
-        ${rk === 'amigo' ? `<input style="flex:1" value="${esc(r.paga === 'amigo' ? '' : r.paga)}" placeholder="Who?" onchange="setReemb('paga',this.value||'amigo')">` : ''}
-        <div class="seg" style="flex:1.4">${[['pendiente', 'Pending'], ['cobrado', 'Paid']].map(([k, l]) => `<button class="${r.estado === k ? 'on' : ''}" onclick="setReemb('estado','${k}')">${l}</button>`).join('')}</div>
+        ${rk === 'friend' ? `<input style="flex:1" value="${esc(r.payer === 'friend' ? '' : r.payer)}" placeholder="Who?" onchange="setReemb('payer',this.value||'friend')">` : ''}
+        <div class="seg" style="flex:1.4">${[['pending', 'Pending'], ['paid', 'Paid']].map(([k, l]) => `<button class="${r.status === k ? 'on' : ''}" onclick="setReemb('status','${k}')">${l}</button>`).join('')}</div>
       </div>
-      ${r.estado === 'cobrado' ? `<label class="f">Paid on</label><input type="date" value="${esc(r.cobrado_fecha || today())}" onchange="setReemb('cobrado_fecha',this.value)">` : ''}` : ''}
+      ${r.status === 'paid' ? `<label class="f">Paid on</label><input type="date" value="${esc(r.paid_date || today())}" onchange="setReemb('paid_date',this.value)">` : ''}` : ''}
     <div class="grid2">
-      <div><label class="f">Your share ($)</label><input inputmode="decimal" value="${esc(x.mi_parte)}" placeholder="all" onchange="setMov('mi_parte',this.value.trim())"></div>
-      <div><label class="f">On a trip</label><div class="seg"><button class="${x.viaje !== '1' ? 'on' : ''}" onclick="setMov('viaje','')">No</button><button class="${x.viaje === '1' ? 'on' : ''}" onclick="setMov('viaje','1')">Yes</button></div></div>
+      <div><label class="f">Your share ($)</label><input inputmode="decimal" value="${esc(x.my_share)}" placeholder="all" onchange="setMov('my_share',this.value.trim())"></div>
+      <div><label class="f">On a trip</label><div class="seg"><button class="${x.trip !== '1' ? 'on' : ''}" onclick="setMov('trip','')">No</button><button class="${x.trip === '1' ? 'on' : ''}" onclick="setMov('trip','1')">Yes</button></div></div>
     </div>` : ''}
-    <label class="f">Note</label><textarea onchange="setMov('nota',this.value)">${esc(x.nota)}</textarea>
+    <label class="f">Note</label><textarea onchange="setMov('note',this.value)">${esc(x.note)}</textarea>
     <div class="btns">
       ${x._new ? `<button class="btn" onclick="createMov()">Add</button>`
-      : `<button class="btn danger" onclick="delRow('movimientos','${esc(x.id)}')">${bank ? 'Hide' : 'Delete'}</button><button class="btn" onclick="closeSheet()">Done</button>`}
+      : `<button class="btn danger" onclick="delRow('transactions','${esc(x.id)}')">${bank ? 'Hide' : 'Delete'}</button><button class="btn" onclick="closeSheet()">Done</button>`}
     </div>
-    ${!x._new && x.editado ? `<div class="tiny muted" style="margin-top:10px">Edited in the app · the bot will keep your changes.</div>` : ''}`);
+    ${!x._new && x.edited ? `<div class="tiny muted" style="margin-top:10px">Edited in the app · the bot will keep your changes.</div>` : ''}`);
 }
 /** Cambio en el movimiento: si ya existe se guarda al momento (como en estancos). */
 function setMov(k, v) {
   const y = document.getElementById('sheet').scrollTop;
-  ['mi', 'mf', 'mc'].forEach(i => { const e = document.getElementById(i); if (e && !e.readOnly) EDIT[{ mi: 'importe', mf: 'fecha', mc: 'concepto' }[i]] = e.value; });
+  ['mi', 'mf', 'mc'].forEach(i => { const e = document.getElementById(i); if (e && !e.readOnly) EDIT[{ mi: 'amount', mf: 'date', mc: 'description' }[i]] = e.value; });
   EDIT[k] = v;
-  if (k === 'tipo') { EDIT.categoria = ''; if (v !== 'gasto') EDIT._reemb = null; }
-  if (k === 'pago') localStorage.setItem('fin.lastPago', v);
+  if (k === 'type') { EDIT.category = ''; if (v !== 'expense') EDIT._reemb = null; }
+  if (k === 'payment') localStorage.setItem(LS.lastPayment, v);
   if (!EDIT._new) {
     const { _new, _reemb, ...row } = EDIT;
-    put('movimientos', row);
-    if (k === 'tipo' && v !== 'gasto') { const r = reembolsoDe(EDIT.id); if (r) put('reembolsos', { id: r.id, estado: 'no_reclamado' }); }
+    put('transactions', row);
+    if (k === 'type' && v !== 'expense') { const r = reembolsoDe(EDIT.id); if (r) put('reimbursements', { id: r.id, status: 'not_claimed' }); }
     render();
   }
   drawMov(); document.getElementById('sheet').scrollTop = y;
@@ -801,52 +965,52 @@ function setReembKind(k) {
   let r = x._new ? x._reemb : reembolsoDe(x.id);
   if (k === 'no') {
     if (x._new) x._reemb = null;
-    else if (r) r.origen === 'app' && !r.editado && r.estado === 'pendiente' ? put('reembolsos', { id: r.id, borrado: '1' }) : put('reembolsos', { id: r.id, estado: 'no_reclamado' });
+    else if (r) r.source === 'app' && !r.edited && r.status === 'pending' ? put('reimbursements', { id: r.id, deleted: '1' }) : put('reimbursements', { id: r.id, status: 'not_claimed' });
   } else {
-    const paga = k === 'MIT' ? 'MIT' : (r && r.paga !== 'MIT' ? r.paga : 'amigo');
-    if (r) { const upd = { ...r, paga, estado: r.estado === 'no_reclamado' ? 'pendiente' : r.estado }; x._new ? x._reemb = upd : put('reembolsos', upd); }
+    const payer = k === 'MIT' ? 'MIT' : (r && r.payer !== 'MIT' ? r.payer : 'friend');
+    if (r) { const upd = { ...r, payer, status: r.status === 'not_claimed' ? 'pending' : r.status }; x._new ? x._reemb = upd : put('reimbursements', upd); }
     else {
-      const nr = { id: newId('r'), ref: x.id, concepto: x.concepto, paga, cargo_fecha: x.fecha, importe: x.importe, estado: 'pendiente', cobrado_fecha: '', nota: '', origen: 'app' };
-      x._new ? x._reemb = nr : put('reembolsos', nr);
+      const nr = { id: newId('r'), ref: x.id, description: x.description, payer, charge_date: x.date, amount: x.amount, status: 'pending', paid_date: '', note: '', source: 'app' };
+      x._new ? x._reemb = nr : put('reimbursements', nr);
     }
-    if (k === 'MIT' && !x.categoria) setMov('categoria', 'Trabajo (¿reembolsable?)');
+    if (k === 'MIT' && !x.category) setMov('category', 'Work (reimbursable?)');
   }
   if (!x._new) render();
   drawMov();
 }
 function setReemb(k, v) {
   const x = EDIT;
-  if (x._new) { x._reemb[k] = v; if (k === 'estado' && v === 'cobrado' && !x._reemb.cobrado_fecha) x._reemb.cobrado_fecha = today(); }
+  if (x._new) { x._reemb[k] = v; if (k === 'status' && v === 'paid' && !x._reemb.paid_date) x._reemb.paid_date = today(); }
   else {
     const r = reembolsoDe(x.id); const upd = { id: r.id, [k]: v };
-    if (k === 'estado') upd.cobrado_fecha = v === 'cobrado' ? (r.cobrado_fecha || today()) : '';
-    put('reembolsos', upd); render();
+    if (k === 'status') upd.paid_date = v === 'paid' ? (r.paid_date || today()) : '';
+    put('reimbursements', upd); render();
   }
   drawMov();
 }
 function createMov() {
-  ['mi', 'mf', 'mc'].forEach(i => { const e = document.getElementById(i); EDIT[{ mi: 'importe', mf: 'fecha', mc: 'concepto' }[i]] = e.value.trim(); });
-  if (!num(EDIT.importe)) return toast('Enter the amount');
-  if (!EDIT.concepto) return toast('Enter a description');
-  if (!EDIT.categoria) EDIT.categoria = EDIT.tipo === 'gasto' ? 'Otros' : EDIT.tipo === 'ingreso' ? 'Otros ingresos' : 'Otros';
+  ['mi', 'mf', 'mc'].forEach(i => { const e = document.getElementById(i); EDIT[{ mi: 'amount', mf: 'date', mc: 'description' }[i]] = e.value.trim(); });
+  if (!num(EDIT.amount)) return toast('Enter the amount');
+  if (!EDIT.description) return toast('Enter a description');
+  if (!EDIT.category) EDIT.category = EDIT.type === 'income' ? 'Other income' : 'Other';
   const { _new, _reemb, ...row } = EDIT;
-  row.importe = String(num(row.importe)); row.cuenta = row.pago;
-  put('movimientos', row);
-  if (_reemb) put('reembolsos', { ..._reemb, concepto: row.concepto, cargo_fecha: row.fecha, importe: row.importe });
-  UI.month = row.fecha.slice(0, 7); save(LS.ui, UI);
+  row.amount = String(num(row.amount)); row.account = row.payment;
+  put('transactions', row);
+  if (_reemb) put('reimbursements', { ..._reemb, description: row.description, charge_date: row.date, amount: row.amount });
+  UI.month = row.date.slice(0, 7); save(LS.ui, UI);
   closeSheet(); render(); toast('Added');
 }
 
 /* ------------------------------------------------------------------ REEMBOLSOS */
 function viewReembs() {
-  const R = live('reembolsos');
-  const pend = R.filter(r => r.estado === 'pendiente');
-  const pendMIT = pend.filter(r => r.paga === 'MIT'), pendOtros = pend.filter(r => r.paga !== 'MIT');
-  const old = pend.length ? Math.max(...pend.map(r => daysSince(r.cargo_fecha))) : 0;
+  const R = live('reimbursements');
+  const pend = R.filter(r => r.status === 'pending');
+  const pendMIT = pend.filter(r => r.payer === 'MIT'), pendOtros = pend.filter(r => r.payer !== 'MIT');
+  const old = pend.length ? Math.max(...pend.map(r => daysSince(r.charge_date))) : 0;
   const f = UI.rfilter;
-  const L = R.filter(r => r.estado === f).sort((a, b) => f === 'cobrado'
-    ? (b.cobrado_fecha || '').localeCompare(a.cobrado_fecha || '') : a.cargo_fecha.localeCompare(b.cargo_fecha));
-  const sum = a => a.reduce((s, r) => s + num(r.importe), 0);
+  const L = R.filter(r => r.status === f).sort((a, b) => f === 'paid'
+    ? (b.paid_date || '').localeCompare(a.paid_date || '') : (a.charge_date || '').localeCompare(b.charge_date || ''));
+  const sum = a => a.reduce((s, r) => s + num(r.amount), 0);
   return `
   <div class="bento three">
     <div class="card span2">
@@ -858,43 +1022,43 @@ function viewReembs() {
     <div class="card tile"><div class="lbl">Friends (${pendOtros.length})</div><b>${fmt$(sum(pendOtros))}</b></div>
     <div class="card tile"><div class="lbl">Oldest</div><b class="${old > 30 ? 'warn' : ''}">${old}d</b></div>
   </div>
-  <div class="scroller">${[['pendiente', 'Pending'], ['cobrado', 'Paid'], ['no_reclamado', 'Not claimed']].map(([k, l]) =>
-    `<button class="chip ${f === k ? 'on' : ''}" onclick="UI.rfilter='${k}';save(LS.ui,UI);render()">${l} (${R.filter(r => r.estado === k).length})</button>`).join('')}</div>
+  <div class="scroller">${[['pending', 'Pending'], ['paid', 'Paid'], ['not_claimed', 'Not claimed']].map(([k, l]) =>
+    `<button class="chip ${f === k ? 'on' : ''}" onclick="UI.rfilter='${k}';save(LS.ui,UI);render()">${l} (${R.filter(r => r.status === k).length})</button>`).join('')}</div>
   <div class="list">${L.map(r => {
-    const d = daysSince(r.cargo_fecha);
+    const d = daysSince(r.charge_date);
     return `<div class="item" onclick="editReemb('${esc(r.id)}')">
-      <div class="grow"><div class="t ell">${esc(r.concepto)}</div>
-        <div class="s">${esc(payerLabel(r.paga))} · ${esc(r.cargo_fecha)}${r.estado === 'pendiente' ? ` · <span class="${d > 30 ? 'warn' : ''}">${plural(d, 'day', 'days')}</span>` : r.estado === 'cobrado' ? ` · paid ${esc(r.cobrado_fecha)}` : ''}</div></div>
-      <div class="right"><div class="amt">${fmt$(num(r.importe), 2)}</div>
-        ${r.estado === 'pendiente' ? `<button class="mini" style="margin-top:4px" onclick="event.stopPropagation();cobrar('${esc(r.id)}')">${ico('check', 2.6)}Paid</button>` : ''}</div>
+      <div class="grow"><div class="t ell">${esc(r.description)}</div>
+        <div class="s">${esc(payerLabel(r.payer))} · ${esc(r.charge_date)}${r.status === 'pending' ? ` · <span class="${d > 30 ? 'warn' : ''}">${plural(d, 'day', 'days')}</span>` : r.status === 'paid' ? ` · paid ${esc(r.paid_date)}` : ''}</div></div>
+      <div class="right"><div class="amt">${fmt$(num(r.amount), 2)}</div>
+        ${r.status === 'pending' ? `<button class="mini" style="margin-top:4px" onclick="event.stopPropagation();cobrar('${esc(r.id)}')">${ico('check', 2.6)}Paid</button>` : ''}</div>
     </div>`;
   }).join('') || '<div class="empty">Nothing here.</div>'}</div>`;
 }
-function cobrar(id) { put('reembolsos', { id, estado: 'cobrado', cobrado_fecha: today() }); render(); toast('Marked as paid'); }
+function cobrar(id) { put('reimbursements', { id, status: 'paid', paid_date: today() }); render(); toast('Marked as paid'); }
 function editReemb(id) {
-  const r = id ? { ...DB.reembolsos[id] } : { id: newId('r'), ref: '', concepto: '', paga: 'MIT', cargo_fecha: today(), importe: '', estado: 'pendiente', cobrado_fecha: '', nota: '', origen: 'app' };
-  const mov = r.ref ? DB.movimientos[r.ref] : null;
+  const r = id ? { ...DB.reimbursements[id] } : { id: newId('r'), ref: '', description: '', payer: 'MIT', charge_date: today(), amount: '', status: 'pending', paid_date: '', note: '', source: 'app' };
+  const mov = r.ref ? DB.transactions[r.ref] : null;
   openSheet(id ? 'Reimbursement' : 'New reimbursement', `
-    <label class="f">Description</label><input id="rc" value="${esc(r.concepto)}">
-    <div class="grid2"><div><label class="f">Amount ($)</label><input id="ri" inputmode="decimal" value="${esc(r.importe)}"></div>
-    <div><label class="f">Charge date</label><input id="rf" type="date" value="${esc(r.cargo_fecha)}"></div></div>
+    <label class="f">Description</label><input id="rc" value="${esc(r.description)}">
+    <div class="grid2"><div><label class="f">Amount ($)</label><input id="ri" inputmode="decimal" value="${esc(r.amount)}"></div>
+    <div><label class="f">Charge date</label><input id="rf" type="date" value="${esc(r.charge_date)}"></div></div>
     <label class="f">Who pays</label>
-    <div class="row" style="gap:8px"><div class="seg" style="flex:1">${[['MIT', 'MIT'], ['Otro', 'Other']].map(([k, l]) => `<button id="rp_${k}" class="${(k === 'MIT') === (r.paga === 'MIT') ? 'on' : ''}" onclick="document.getElementById('rpn').style.display='${k === 'MIT' ? 'none' : ''}';this.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===this))">${l}</button>`).join('')}</div>
-    <input id="rpn" style="flex:1;${r.paga === 'MIT' ? 'display:none' : ''}" value="${esc(r.paga === 'MIT' ? '' : r.paga)}" placeholder="Name"></div>
+    <div class="row" style="gap:8px"><div class="seg" style="flex:1">${[['MIT', 'MIT'], ['Other', 'Other']].map(([k, l]) => `<button id="rp_${k}" class="${(k === 'MIT') === (r.payer === 'MIT') ? 'on' : ''}" onclick="document.getElementById('rpn').style.display='${k === 'MIT' ? 'none' : ''}';this.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===this))">${l}</button>`).join('')}</div>
+    <input id="rpn" style="flex:1;${r.payer === 'MIT' ? 'display:none' : ''}" value="${esc(r.payer === 'MIT' || r.payer === 'friend' ? '' : r.payer)}" placeholder="Name"></div>
     <label class="f">Status</label>
-    <div class="seg" id="rs">${[['pendiente', 'Pending'], ['cobrado', 'Paid'], ['no_reclamado', 'Not claimed']].map(([k, l]) => `<button data-k="${k}" class="${r.estado === k ? 'on' : ''}" onclick="this.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===this));document.getElementById('rcfw').style.display='${k === 'cobrado' ? '' : 'none'}'">${l}</button>`).join('')}</div>
-    <div id="rcfw" style="${r.estado === 'cobrado' ? '' : 'display:none'}"><label class="f">Paid on</label><input id="rcf" type="date" value="${esc(r.cobrado_fecha || today())}"></div>
-    <label class="f">Note</label><textarea id="rn">${esc(r.nota)}</textarea>
-    ${mov ? `<div class="small muted" style="margin-top:10px">Charge: ${esc(mov.concepto)} · ${esc(payLabel(mov.pago))} · ${esc(mov.fecha)}</div>` : ''}
-    <div class="btns">${id ? `<button class="btn danger" onclick="delRow('reembolsos','${esc(id)}')">Delete</button>` : ''}<button class="btn" onclick="saveReemb('${esc(r.id)}','${esc(r.ref)}')">Save</button></div>`);
+    <div class="seg" id="rs">${[['pending', 'Pending'], ['paid', 'Paid'], ['not_claimed', 'Not claimed']].map(([k, l]) => `<button data-k="${k}" class="${r.status === k ? 'on' : ''}" onclick="this.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===this));document.getElementById('rcfw').style.display='${k === 'paid' ? '' : 'none'}'">${l}</button>`).join('')}</div>
+    <div id="rcfw" style="${r.status === 'paid' ? '' : 'display:none'}"><label class="f">Paid on</label><input id="rcf" type="date" value="${esc(r.paid_date || today())}"></div>
+    <label class="f">Note</label><textarea id="rn">${esc(r.note)}</textarea>
+    ${mov ? `<div class="small muted" style="margin-top:10px">Charge: ${esc(mov.description)} · ${esc(payLabel(mov.payment))} · ${esc(mov.date)}</div>` : ''}
+    <div class="btns">${id ? `<button class="btn danger" onclick="delRow('reimbursements','${esc(id)}')">Delete</button>` : ''}<button class="btn" onclick="saveReemb('${esc(r.id)}','${esc(r.ref)}')">Save</button></div>`);
 }
 function saveReemb(id, ref) {
   const g = k => document.getElementById(k).value.trim();
-  const estado = document.querySelector('#rs button.on').dataset.k;
-  const paga = document.getElementById('rp_MIT').classList.contains('on') ? 'MIT' : (g('rpn') || 'amigo');
+  const status = document.querySelector('#rs button.on').dataset.k;
+  const payer = document.getElementById('rp_MIT').classList.contains('on') ? 'MIT' : (g('rpn') || 'friend');
   if (!g('rc') || !num(g('ri'))) return toast('Description or amount is missing');
-  put('reembolsos', { id, ref, concepto: g('rc'), importe: String(num(g('ri'))), cargo_fecha: g('rf'), paga, estado,
-    cobrado_fecha: estado === 'cobrado' ? g('rcf') : '', nota: g('rn') });
+  put('reimbursements', { id, ref, description: g('rc'), amount: String(num(g('ri'))), charge_date: g('rf'), payer, status,
+    paid_date: status === 'paid' ? g('rcf') : '', note: g('rn') });
   closeSheet(); render();
 }
 
@@ -906,19 +1070,19 @@ function viewResumen() {
   const dim = new Date(y, mo, 0).getDate();
   const isNow = m === today().slice(0, 7), isPast = m < today().slice(0, 7);
   const dayN = isNow ? new Date().getDate() : isPast ? dim : 0;
-  const desde = aj('sobre_desde') || '', d0 = desde.slice(0, 7) === m ? +desde.slice(8) : 1;
+  const desde = aj('budget_start') || '', d0 = desde.slice(0, 7) === m ? +desde.slice(8) : 1;
   const pace = budget * Math.max(0, dayN - d0 + 1) / (dim - d0 + 1), left = budget - gastado, dLeft = dim - dayN + 1;
   const gastos = M.reduce((s, x) => s + costeReal(x), 0);
-  const ingresos = M.filter(x => x.tipo === 'ingreso' && x.categoria !== 'Reembolso MIT').reduce((s, x) => s + num(x.importe), 0);
+  const ingresos = M.filter(x => x.type === 'income' && catLabel(x.category) !== 'MIT reimbursement').reduce((s, x) => s + num(x.amount), 0);
   const byCat = {};
-  M.forEach(x => { const c = costeReal(x); if (c) byCat[x.categoria || 'Otros'] = (byCat[x.categoria || 'Otros'] || 0) + c; });
+  M.forEach(x => { const c = costeReal(x), k = catLabel(x.category || 'Other'); if (c) byCat[k] = (byCat[k] || 0) + c; });
   const cats = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
   const maxCat = cats.length ? cats[0][1] : 1;
   const months = [];
   for (let k = 5; k >= 0; k--) {
     const d = new Date(y, mo - 1 - k, 1), key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
     const X = movsDelMes(key);
-    months.push({ key, g: X.reduce((s, x) => s + costeReal(x), 0), i: X.filter(x => x.tipo === 'ingreso' && x.categoria !== 'Reembolso MIT').reduce((s, x) => s + num(x.importe), 0) });
+    months.push({ key, g: X.reduce((s, x) => s + costeReal(x), 0), i: X.filter(x => x.type === 'income' && catLabel(x.category) !== 'MIT reimbursement').reduce((s, x) => s + num(x.amount), 0) });
   }
   const mmax = Math.max(1, ...months.map(x => Math.max(x.g, x.i)));
   const prevM = months[4], prevN = MESES[+prevM.key.slice(5) - 1].slice(0, 3);
@@ -941,7 +1105,7 @@ function viewResumen() {
         ${st ? `<div class="r"><div class="lbl">${st.l}</div><div style="font-size:15px;font-weight:700;margin-top:10px">${st.v}</div></div>` : ''}</div>
       ${pill || st ? `<div class="row" style="gap:8px;flex-wrap:wrap">${pill}${st ? `<span class="small muted" style="font-weight:500">${st.sub}</span>` : ''}</div>` : ''}
       ${paceChart(m, S, dim, d0, dayN, isNow)}
-      <div class="tiny muted" style="margin-top:10px">Counts: ${esc(aj('sobre_categorias').map(catLabel).join(', '))}${(aj('sobre_pagos') || []).length ? ' · only ' + esc(aj('sobre_pagos').map(payLabel).join(', ')) : ''}. Excludes trips and anything paid back to you.</div>
+      <div class="tiny muted" style="margin-top:10px">Counts: ${esc(aj('budget_categories').map(catLabel).join(', '))}${(aj('budget_payments') || []).length ? ' · only ' + esc(aj('budget_payments').map(payLabel).join(', ')) : ''}. Excludes trips and anything paid back to you.</div>
     </div>
     <div class="card tile"><div class="lbl">Income</div><b class="pos">${fmt$(ingresos)}</b>${vs(dI, 1)}</div>
     <div class="card tile"><div class="lbl">Expenses</div><b>${fmt$(gastos)}</b>${vs(dG, -1)}</div>
@@ -951,15 +1115,15 @@ function viewResumen() {
       <div class="mbars" role="img" aria-label="Income and expenses over the last 6 months">${months.map(x => `<div><div class="pair"><i class="in" style="height:${x.i / mmax * 100}%"></i><i style="height:${x.g / mmax * 100}%"></i></div><span>${MESES[+x.key.slice(5) - 1].slice(0, 3)}</span></div>`).join('')}</div>
     </div>
     <div class="card span2"><div class="lbl" style="margin-bottom:4px">By category</div>
-      ${cats.map(([c, v]) => `<div class="cat" role="button" tabindex="0" onkeydown="if(event.key==='Enter')this.click()" onclick="UI.tab='movimientos';UI.q=${esc(JSON.stringify(catLabel(c)))};UI.filter='todo';render()">
-        <span class="ell">${esc(catLabel(c))}</span><div class="bar"><i style="width:${v / maxCat * 100}%"></i></div><b class="amt">${fmt$(v)}</b></div>`).join('') || '<div class="empty">No expenses this month.</div>'}</div>
+      ${cats.map(([c, v]) => `<div class="cat" role="button" tabindex="0" onkeydown="if(event.key==='Enter')this.click()" onclick="UI.tab='transactions';UI.q=${esc(JSON.stringify(c))};UI.filter='all';render()">
+        <span class="ell">${esc(c)}</span><div class="bar"><i style="width:${v / maxCat * 100}%"></i></div><b class="amt">${fmt$(v)}</b></div>`).join('') || '<div class="empty">No expenses this month.</div>'}</div>
   </div>`;
 }
 
 /** Gasto acumulado del sobre frente al ritmo (recta de 0 al presupuesto, desde el día en que empieza). */
 function paceChart(m, S, dim, d0, dayN, isNow) {
   const per = Array(dim + 2).fill(0);
-  S.movs.forEach(x => { const d = +String(x.fecha).slice(8, 10); if (d >= 1 && d <= dim) per[d] += costeReal(x); });
+  S.movs.forEach(x => { const d = +String(x.date).slice(8, 10); if (d >= 1 && d <= dim) per[d] += costeReal(x); });
   const pts = [[d0 - 1, 0]]; let c = 0;
   for (let d = d0; d <= dayN; d++) { c += per[d]; pts.push([d, c]); }
   const B = S.budget, cmax = Math.max(0, ...pts.map(p => p[1]));
@@ -994,25 +1158,28 @@ function paceChart(m, S, dim, d0, dayN, isNow) {
 function openSettings() {
   const n = dirtyCount();
   const list = k => esc(aj(k).join('\n'));
+  const theme = load(LS_THEME, 'auto');
   openSheet('Settings', `
     <h2 style="margin-top:6px">Sync (Google Sheets)</h2>
     <label class="f">Apps Script URL</label><input id="su" type="url" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(CFG.url)}" placeholder="https://script.google.com/macros/s/…/exec">
-    <label class="f">Key</label><input id="sk" type="password" autocapitalize="off" value="${esc(CFG.clave)}">
+    <label class="f">Key</label><input id="sk" type="password" autocapitalize="off" value="${esc(CFG.key)}">
     <div class="small muted" style="margin-top:8px">${CFG.lastSync ? 'Last sync: ' + new Date(CFG.lastSync).toLocaleString('en-US') : 'Never synced'}${n ? ` · ${plural(n, 'change', 'changes')} to send` : ''}${CFG.lastError ? `<br><span class="neg">${esc(errLabel(CFG.lastError))}</span>` : ''}</div>
     <div class="btns"><button class="btn" onclick="saveConn()">Save and sync</button></div>
+    <h2>Appearance</h2>
+    <div class="seg" id="sth" role="group" aria-label="Appearance">${[['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].map(([k, l]) => `<button class="${theme === k ? 'on' : ''}" aria-pressed="${theme === k}" onclick="setTheme('${k}')">${l}</button>`).join('')}</div>
+    <div class="tiny muted" style="margin:8px 6px 0">Auto follows your phone's light or dark setting.</div>
     <h2>Live prices</h2>
     <label class="f">Finnhub key (free at finnhub.io)</label><input id="sf" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(CFG.finnhub)}" placeholder="optional: without it, the bot's prices are used">
     <h2>Monthly budget</h2>
-    <label class="f">Amount ($/month)</label><input id="sb" inputmode="decimal" value="${esc(aj('sobre_mensual'))}">
+    <label class="f">Amount ($/month)</label><input id="sb" inputmode="decimal" value="${esc(aj('budget_monthly'))}">
     <label class="f">Categories that count</label>
-    <div class="chips" id="sbc">${aj('categorias_gasto').map(c => `<button class="chip acc ${aj('sobre_categorias').includes(c) ? 'on' : ''}" onclick="this.classList.toggle('on')" data-c="${esc(c)}">${esc(catLabel(c))}</button>`).join('')}</div>
+    <div class="chips" id="sbc">${aj('expense_categories').map(c => `<button class="chip acc ${aj('budget_categories').includes(c) ? 'on' : ''}" onclick="this.classList.toggle('on')" data-c="${esc(c)}">${esc(catLabel(c))}</button>`).join('')}</div>
     <label class="f">Only these payment methods (none = all)</label>
-    <div class="chips" id="sbp">${aj('pagos').map(c => `<button class="chip acc ${(aj('sobre_pagos') || []).includes(c) ? 'on' : ''}" onclick="this.classList.toggle('on')" data-c="${esc(c)}">${esc(payLabel(c))}</button>`).join('')}</div>
+    <div class="chips" id="sbp">${aj('payments').map(c => `<button class="chip acc ${(aj('budget_payments') || []).includes(c) ? 'on' : ''}" onclick="this.classList.toggle('on')" data-c="${esc(c)}">${esc(payLabel(c))}</button>`).join('')}</div>
     <h2>Lists (one per line)</h2>
-    <div class="tiny muted" style="margin:0 6px 4px">These are the exact values shared with the bot and the sheet, so they stay as the bot writes them.</div>
-    <label class="f">Payment methods</label><textarea id="lp" rows="5">${list('pagos')}</textarea>
-    <label class="f">Expense categories</label><textarea id="lg" rows="6">${list('categorias_gasto')}</textarea>
-    <label class="f">Income categories</label><textarea id="li" rows="4">${list('categorias_ingreso')}</textarea>
+    <label class="f">Payment methods</label><textarea id="lp" rows="5">${list('payments')}</textarea>
+    <label class="f">Expense categories</label><textarea id="lg" rows="6">${list('expense_categories')}</textarea>
+    <label class="f">Income categories</label><textarea id="li" rows="4">${list('income_categories')}</textarea>
     <div class="btns"><button class="btn" onclick="saveSettings()">Save settings</button></div>
     <h2>Backups</h2>
     <div class="btns"><button class="btn sec" onclick="exportJSON()">Download backup</button><button class="btn sec" onclick="document.getElementById('imp').click()">Restore backup</button></div>
@@ -1021,12 +1188,12 @@ function openSettings() {
     ${!CFG.url ? `<div class="btns"><button class="btn sec" onclick="loadDemo()">Load sample data</button></div>` : ''}
     <div class="small muted" style="margin-top:16px;text-align:center">Version ${APP_VERSION} · updates itself</div>
     <div class="btns"><button class="btn danger" onclick="resetLocal()">Erase data on this device</button></div>
-    <div class="tiny muted" style="margin-top:14px;text-align:center">My Finances ${VERSION} · your data lives in your Google Sheet and on this device</div>`);
+    <div class="tiny muted" style="margin-top:14px;text-align:center">My Finances · your data lives in your Google Sheet and on this device</div>`);
 }
 function saveConn() {
   CFG.url = cleanUrl(document.getElementById('su').value);
   document.getElementById('su').value = CFG.url;
-  CFG.clave = document.getElementById('sk').value.trim();
+  CFG.key = document.getElementById('sk').value.trim();
   CFG.finnhub = document.getElementById('sf').value.trim();
   CFG.lastError = ''; save(LS.cfg, CFG);
   closeSheet(); syncNow(true); refreshQuotes(false);
@@ -1035,10 +1202,15 @@ function saveSettings() {
   const lines = id => document.getElementById(id).value.split('\n').map(s => s.trim()).filter(Boolean);
   CFG.finnhub = document.getElementById('sf').value.trim(); save(LS.cfg, CFG);
   const on = id => [...document.querySelectorAll(`#${id} .chip.on`)].map(b => b.dataset.c);
-  const upd = { sobre_mensual: num(document.getElementById('sb').value), sobre_categorias: on('sbc'), sobre_pagos: on('sbp'),
-    pagos: lines('lp'), categorias_gasto: lines('lg'), categorias_ingreso: lines('li') };
+  const upd = { budget_monthly: num(document.getElementById('sb').value), budget_categories: on('sbc'), budget_payments: on('sbp'),
+    payments: lines('lp'), expense_categories: lines('lg'), income_categories: lines('li') };
   for (const [k, v] of Object.entries(upd)) if (JSON.stringify(v) !== JSON.stringify(aj(k))) setAj(k, v);
   closeSheet(); render(); toast('Settings saved');
+}
+/** Appearance: 'auto' (follow the system), 'light' or 'dark'. Applied at once and before the first paint. */
+function setTheme(k) {
+  save(LS_THEME, k); window.applyTheme();
+  document.querySelectorAll('#sth button').forEach((b, i) => { const on = ['auto', 'light', 'dark'][i] === k; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
 }
 function download(name, text, type) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click();
@@ -1046,9 +1218,9 @@ function download(name, text, type) {
 }
 function exportJSON() { download(`finances-${today()}.json`, JSON.stringify({ version: VERSION, db: DB }, null, 1), 'application/json'); }
 function exportCSV() {
-  const cols = ['fecha', 'concepto', 'importe', 'tipo', 'categoria', 'pago', 'mi_parte', 'viaje', 'nota'];
+  const cols = ['date', 'description', 'amount', 'type', 'category', 'payment', 'my_share', 'trip', 'note'];
   const q = v => /[",\n]/.test(v) ? `"${String(v).replace(/"/g, '""')}"` : v;
-  const rows = live('movimientos').sort((a, b) => a.fecha.localeCompare(b.fecha)).map(m => cols.map(c => q(m[c] ?? '')).join(','));
+  const rows = live('transactions').sort((a, b) => (a.date || '').localeCompare(b.date || '')).map(m => cols.map(c => q(m[c] ?? '')).join(','));
   download(`transactions-${today()}.csv`, [cols.join(','), ...rows].join('\n'), 'text/csv');
 }
 function importJSON(f) {
@@ -1056,17 +1228,18 @@ function importJSON(f) {
   f.text().then(t => {
     const j = JSON.parse(t); if (!j.db) throw new Error('Not a My Finances backup');
     if (!confirm('The backup rows will be added (newest wins). Continue?')) return;
+    const bk = dbToEn(j.db);   // backups from older versions are in Spanish
     let n = 0;
-    for (const tb of TABS) for (const r of Object.values(j.db[tb] || {})) {
+    for (const tb of TABS) for (const r of Object.values(bk[tb] || {})) {
       const cur = DB[tb][r.id];
-      if (!cur || (r.actualizado || '') > (cur.actualizado || '')) { DB[tb][r.id] = r; (DIRTY[tb] = DIRTY[tb] || {})[r.id] = r.actualizado; n++; }
+      if (!cur || (r.updated || '') > (cur.updated || '')) { DB[tb][r.id] = r; (DIRTY[tb] = DIRTY[tb] || {})[r.id] = r.updated; n++; }
     }
     persist(); closeSheet(); render(); scheduleSync(500); toast(`${plural(n, 'row', 'rows')} restored`);
   }).catch(e => toast('Invalid backup: ' + e.message));
 }
 function resetLocal() {
   if (!confirm(dirtyCount() ? `${plural(dirtyCount(), 'change hasn\'t', 'changes haven\'t')} been sent to the sheet and will be lost. Erase anyway?` : 'This erases the data on this device (your Google Sheet is not touched). Continue?')) return;
-  Object.values(LS).forEach(k => localStorage.removeItem(k)); location.reload();
+  [...Object.values(LS), 'fin.lastPago'].forEach(k => localStorage.removeItem(k)); location.reload();
 }
 
 /* ------------------------------------------------------------------ hoja inferior, avisos */
@@ -1082,25 +1255,25 @@ function toast(msg) { const t = document.getElementById('toast'); t.textContent 
 /* ------------------------------------------------------------------ datos de ejemplo */
 function loadDemo() {
   const T = today(), d = k => { const x = new Date(T + 'T12:00'); x.setDate(x.getDate() - k); return x.toISOString().slice(0, 10); };
-  const ts = now(), B = { origen: 'bot', editado: '', borrado: '', actualizado: ts };
+  const ts = now(), B = { source: 'bot', edited: '', deleted: '', updated: ts };
   const P = [['FXAIX', 'Fidelity 500 Index', 52.3, 9800, 228.4, 227.1], ['FSPSX', 'Fidelity Intl Index', 70, 3200, 51.2, 51.0],
     ['FPADX', 'Fidelity EM Index', 120, 1450, 13.1, 13.2], ['NVDA', 'NVIDIA', 6, 720, 182.5, 179.9], ['AAPL', 'Apple', 4, 760, 251.0, 252.3],
     ['CVX', 'Chevron', 3, 450, 158.2, 157.0], ['UNH', 'UnitedHealth', 1.5, 520, 330.1, 326.4], ['SPAXX', 'Money market', 640, 640, 1, 1]];
-  P.forEach(([s, n, q, c, p, pc]) => DB.posiciones['pos:' + s] = { ...B, id: 'pos:' + s, simbolo: s, nombre: n, cantidad: String(q), coste: String(c), precio: String(p), cierre_anterior: String(pc), precio_fecha: ts, cuenta: 'Fidelity' });
-  const M = [[0, 'TRADER JOE\'S #509', 46.12, 'Supermercado', 'Amex Gold'], [1, 'SWEETGREEN CAMBRIDGE', 17.85, 'Restaurantes y bares', 'Amex Gold'],
-    [1, 'MBTA CHARLIE', 2.40, 'Transporte', 'Prime Visa'], [2, 'AMAZON MKTPL', 32.99, 'Compras y hogar', 'Prime Visa'],
-    [3, 'DELTA AIR LINES', 412.30, 'Trabajo (¿reembolsable?)', 'Amex Gold'], [4, 'WHOLE FOODS', 63.40, 'Supermercado', 'Amex Gold'],
-    [5, 'BAR TAVERN', 88.00, 'Restaurantes y bares', 'Bilt'], [6, 'SPOTIFY', 11.99, 'Suscripciones y teléfono', 'Prime Visa'],
-    [8, 'MARATHON SPORTS', 140.00, 'Running y deporte', 'Amex Gold'], [9, 'UBER TRIP', 23.10, 'Transporte', 'Prime Visa'],
-    [12, 'BILT RENT', 2150, 'Alquiler', 'Chase débito'], [33, 'STAR MARKET', 71.2, 'Supermercado', 'Amex Gold'], [40, 'CINEMA', 28, 'Ocio', 'Amex Gold']];
-  M.forEach(([k, c, a, cat, p], i) => DB.movimientos['demo:' + i] = { ...B, id: 'demo:' + i, fecha: d(k), concepto: c, importe: String(a), tipo: 'gasto', categoria: cat, pago: p, cuenta: p, viaje: '', mi_parte: i === 6 ? '30' : '', nota: '' });
-  DB.movimientos['demo:n1'] = { ...B, id: 'demo:n1', fecha: d(3), concepto: 'MIT PAYROLL', importe: '3850', tipo: 'ingreso', categoria: 'Nómina', pago: 'Chase débito', cuenta: 'Chase débito', viaje: '', mi_parte: '', nota: '' };
-  DB.movimientos['demo:n2'] = { ...B, id: 'demo:n2', fecha: d(18), concepto: 'MIT PAYROLL', importe: '3850', tipo: 'ingreso', categoria: 'Nómina', pago: 'Chase débito', cuenta: 'Chase débito', viaje: '', mi_parte: '', nota: '' };
-  DB.reembolsos['demo:r1'] = { ...B, id: 'demo:r1', ref: 'demo:4', concepto: 'APS conference flight', paga: 'MIT', cargo_fecha: d(3), importe: '412.3', estado: 'pendiente', cobrado_fecha: '', nota: '' };
-  DB.reembolsos['demo:r2'] = { ...B, id: 'demo:r2', ref: '', concepto: 'Conference registration', paga: 'MIT', cargo_fecha: d(45), importe: '350', estado: 'pendiente', cobrado_fecha: '', nota: '' };
-  DB.reembolsos['demo:r3'] = { ...B, id: 'demo:r3', ref: '', concepto: 'Hotel Denver', paga: 'MIT', cargo_fecha: d(60), importe: '618.4', estado: 'cobrado', cobrado_fecha: d(20), nota: '' };
+  P.forEach(([s, n, q, c, p, pc]) => DB.positions['pos:' + s] = { ...B, id: 'pos:' + s, symbol: s, name: n, quantity: String(q), cost: String(c), price: String(p), prev_close: String(pc), price_date: ts, account: 'Fidelity' });
+  const M = [[0, 'TRADER JOE\'S #509', 46.12, 'Groceries', 'Amex Gold'], [1, 'SWEETGREEN CAMBRIDGE', 17.85, 'Restaurants & bars', 'Amex Gold'],
+    [1, 'MBTA CHARLIE', 2.40, 'Transportation', 'Prime Visa'], [2, 'AMAZON MKTPL', 32.99, 'Shopping & home', 'Prime Visa'],
+    [3, 'DELTA AIR LINES', 412.30, 'Work (reimbursable?)', 'Amex Gold'], [4, 'WHOLE FOODS', 63.40, 'Groceries', 'Amex Gold'],
+    [5, 'BAR TAVERN', 88.00, 'Restaurants & bars', 'Bilt'], [6, 'SPOTIFY', 11.99, 'Subscriptions & phone', 'Prime Visa'],
+    [8, 'MARATHON SPORTS', 140.00, 'Running & sports', 'Amex Gold'], [9, 'UBER TRIP', 23.10, 'Transportation', 'Prime Visa'],
+    [12, 'BILT RENT', 2150, 'Rent', 'Chase debit'], [33, 'STAR MARKET', 71.2, 'Groceries', 'Amex Gold'], [40, 'CINEMA', 28, 'Leisure', 'Amex Gold']];
+  M.forEach(([k, c, a, cat, p], i) => DB.transactions['demo:' + i] = { ...B, id: 'demo:' + i, date: d(k), description: c, amount: String(a), type: 'expense', category: cat, payment: p, account: p, trip: '', my_share: i === 6 ? '30' : '', note: '' });
+  DB.transactions['demo:n1'] = { ...B, id: 'demo:n1', date: d(3), description: 'MIT PAYROLL', amount: '3850', type: 'income', category: 'Salary', payment: 'Chase debit', account: 'Chase debit', trip: '', my_share: '', note: '' };
+  DB.transactions['demo:n2'] = { ...B, id: 'demo:n2', date: d(18), description: 'MIT PAYROLL', amount: '3850', type: 'income', category: 'Salary', payment: 'Chase debit', account: 'Chase debit', trip: '', my_share: '', note: '' };
+  DB.reimbursements['demo:r1'] = { ...B, id: 'demo:r1', ref: 'demo:4', description: 'APS conference flight', payer: 'MIT', charge_date: d(3), amount: '412.3', status: 'pending', paid_date: '', note: '' };
+  DB.reimbursements['demo:r2'] = { ...B, id: 'demo:r2', ref: '', description: 'Conference registration', payer: 'MIT', charge_date: d(45), amount: '350', status: 'pending', paid_date: '', note: '' };
+  DB.reimbursements['demo:r3'] = { ...B, id: 'demo:r3', ref: '', description: 'Hotel Denver', payer: 'MIT', charge_date: d(60), amount: '618.4', status: 'paid', paid_date: d(20), note: '' };
   const H = [[18, 21800, 20000], [12, 23100, 20800], [6, 24000, 21600], [0, 25187, 22400]];
-  H.forEach(([k, v, a]) => { const x = new Date(T); x.setMonth(x.getMonth() - k); const f = x.toISOString().slice(0, 10); DB.historial['h:' + f] = { ...B, id: 'h:' + f, fecha: f, valor: String(v), aportado: String(a) }; });
+  H.forEach(([k, v, a]) => { const x = new Date(T); x.setMonth(x.getMonth() - k); const f = x.toISOString().slice(0, 10); DB.history['h:' + f] = { ...B, id: 'h:' + f, date: f, value: String(v), contributed: String(a) }; });
   persist(); closeSheet(); render(); toast('Sample data loaded');
 }
 
