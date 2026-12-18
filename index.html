@@ -302,7 +302,7 @@ function put(tab, row, opts = {}) {
 function persist() { save(LS.db, DB); save(LS.dirty, DIRTY); updateSyncBadge(); }
 const dirtyCount = () => Object.values(DIRTY).reduce((s, o) => s + Object.keys(o).length, 0);
 
-const APP_VERSION = '2026.12.18-12';   // súbela junto con la caché de sw.js en cada versión
+const APP_VERSION = '2026.12.18-13';   // súbela junto con la caché de sw.js en cada versión
 /* ------------------------------------------------------------------ sincronización */
 let syncing = false, syncTimer = null;
 function scheduleSync(ms = 2500) { clearTimeout(syncTimer); syncTimer = setTimeout(() => syncNow(false), ms); }
@@ -1019,6 +1019,7 @@ function openSettings() {
     <input type="file" id="imp" accept=".json,application/json" style="display:none" onchange="importJSON(this.files[0])">
     <div class="btns"><button class="btn sec" onclick="exportCSV()">Export transactions (CSV)</button></div>
     ${!CFG.url ? `<div class="btns"><button class="btn sec" onclick="loadDemo()">Load sample data</button></div>` : ''}
+    <div class="small muted" style="margin-top:16px;text-align:center">Version ${APP_VERSION} · updates itself</div>
     <div class="btns"><button class="btn danger" onclick="resetLocal()">Erase data on this device</button></div>
     <div class="tiny muted" style="margin-top:14px;text-align:center">My Finances ${VERSION} · your data lives in your Google Sheet and on this device</div>`);
 }
