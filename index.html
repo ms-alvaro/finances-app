@@ -439,7 +439,7 @@ function put(tab, row, opts = {}) {
 function persist() { save(LS.db, DB); save(LS.dirty, DIRTY); updateSyncBadge(); }
 const dirtyCount = () => Object.values(DIRTY).reduce((s, o) => s + Object.keys(o).length, 0);
 
-const APP_VERSION = '2026.12.18-21';   // súbela junto con la caché de sw.js en cada versión
+const APP_VERSION = '2026.12.18-22';   // súbela junto con la caché de sw.js en cada versión
 /* ------------------------------------------------------------------ sincronización */
 let syncing = false, syncTimer = null;
 function scheduleSync(ms = 2500) { clearTimeout(syncTimer); syncTimer = setTimeout(() => syncNow(false), ms); }
@@ -704,6 +704,10 @@ const endDot = (x, y, c = 'var(--acc)') => `<circle cx="${x.toFixed(1)}" cy="${y
 /* ------------------------------------------------------------------ PATRIMONIO (saldos que sube el bot) */
 const NW_KINDS = [['cash', 'Cash', 'var(--acc)'], ['savings', 'Savings', 'var(--soft)'], ['investment', 'Investments', 'var(--pos)'],
   ['retirement', 'Retirement', '#8FA3BF'], ['other', 'Other', 'var(--muted)'], ['credit', 'Cards', 'var(--neg)'], ['loan', 'Loans', 'var(--neg)']];
+/** Short names and what each account is for (ids from the bot). */
+const NW_NAMES = { wise_us_usd_account_5736: 'Wise USD', wise_us_eur_account_9150: 'Wise EUR', revolut_eur_beca: 'Revolut EUR',
+  banco_santander_eur: 'Santander EUR', chase_card_0143: 'Chase card 0143' };
+const NW_NOTES = { chase_savings: 'budget', amex_hysa: 'travel fund', revolut_eur_beca: 'scholarship' };
 /** Net worth card: every account the bot reports (settings.account_balances), Fidelity at live prices. */
 function netWorthCard(fidelityLive) {
   const d = aj('account_balances');
@@ -713,13 +717,13 @@ function netWorthCard(fidelityLive) {
     const fid = a.kind === 'investment' && /fidelity/i.test(`${a.institution} ${a.name}`);
     if (fid && fidelityLive > 0) v = fidelityLive;
     const k = NW_KINDS.some(x => x[0] === a.kind) ? a.kind : 'other';
-    return { ...a, k, v, foreign: a.currency && a.currency !== 'USD' && a.balance_usd == null };
+    return { ...a, k, v, name: NW_NAMES[a.id] || a.name, note: NW_NOTES[a.id] || '', foreign: a.currency && a.currency !== 'USD' && a.balance_usd == null };
   });
   const usd = A.filter(a => !a.foreign);
   const total = usd.reduce((s, a) => s + a.v, 0);
   const assets = usd.filter(a => a.v > 0).reduce((s, a) => s + a.v, 0);
   const debt = usd.filter(a => a.v < 0).reduce((s, a) => s - a.v, 0);
-  const groups = NW_KINDS.map(([k, label, col]) => ({ k, label, col, rows: A.filter(a => a.k === k).sort((x, y) => Math.abs(y.v) - Math.abs(x.v)) }))
+  const groups = NW_KINDS.map(([k, label, col]) => ({ k, label, col, rows: A.filter(a => a.k === k && Math.round(Math.abs(a.v)) > 0).sort((x, y) => Math.abs(y.v) - Math.abs(x.v)) }))
     .filter(g => g.rows.length).map(g => ({ ...g, sum: g.rows.filter(a => !a.foreign).reduce((s, a) => s + a.v, 0) }));
   const asOf = d.as_of ? new Date(d.as_of) : null;
   const old = a => a.updated && (Date.now() - new Date(a.updated + 'T12:00')) > 7 * 864e5;
@@ -730,7 +734,7 @@ function netWorthCard(fidelityLive) {
     <div class="nwbar">${groups.filter(g => g.sum > 0).map(g => `<i style="flex:${g.sum};background:${g.col}" title="${esc(g.label)}"></i>`).join('')}</div>
     <div class="nwg">${groups.map(g => `
       <div class="gh"><i style="background:${g.col}"></i><span class="grow">${esc(g.label)}</span><span>${fmt$(g.sum)}</span></div>
-      ${g.rows.map(a => `<div class="nwr"><span class="grow ell">${esc(a.name)}${a.institution && !a.name.includes(a.institution) ? ` <span class="s">${esc(a.institution)}</span>` : ''}${old(a) ? ` <span class="s">· ${ago(a)}</span>` : ''}</span>
+      ${g.rows.map(a => `<div class="nwr"><span class="grow ell">${esc(a.name)}${a.note ? ` <span class="s">${esc(a.note)}</span>` : ''}${a.currency === 'EUR' && !a.foreign ? ` <span class="s">€${num(a.balance).toLocaleString('en-US', { maximumFractionDigits: 0 })}</span>` : ''}${old(a) ? ` <span class="s">· ${ago(a)}</span>` : ''}</span>
         <b class="amt ${a.v < 0 ? 'neg' : ''}">${a.foreign ? `${esc(a.currency)} ${num(a.balance).toLocaleString('en-US', { maximumFractionDigits: 0 })}` : fmt$(a.v)}</b></div>`).join('')}`).join('')}</div>
     ${asOf ? `<div class="tiny muted" style="margin-top:8px">Balances ${asOf.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}${A.some(a => a.foreign) ? ' · non-USD not in total' : ''}</div>` : ''}
   </div>`;
