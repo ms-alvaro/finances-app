@@ -433,7 +433,7 @@ function put(tab, row, opts = {}) {
 function persist() { save(LS.db, DB); save(LS.dirty, DIRTY); updateSyncBadge(); }
 const dirtyCount = () => Object.values(DIRTY).reduce((s, o) => s + Object.keys(o).length, 0);
 
-const APP_VERSION = '2026.12.18-17';   // súbela junto con la caché de sw.js en cada versión
+const APP_VERSION = '2026.12.18-18';   // súbela junto con la caché de sw.js en cada versión
 /* ------------------------------------------------------------------ sincronización */
 let syncing = false, syncTimer = null;
 function scheduleSync(ms = 2500) { clearTimeout(syncTimer); syncTimer = setTimeout(() => syncNow(false), ms); }
@@ -1094,6 +1094,11 @@ function viewResumen() {
   const st = left < 0 ? { l: `<span class="neg">${WARN} Over budget</span>`, v: `<span class="neg">${fmt$(-left)}</span>`, sub: 'comes out of savings' }
     : isNow ? { l: 'Left', v: fmt$(left), sub: `~${fmt$(left / dLeft)}/day · ${plural(dLeft, 'day', 'days')}` }
     : isPast ? { l: 'Left over', v: `<span class="pos">${fmt$(left)}</span>`, sub: 'kept as savings' } : null;
+  // context so a near-empty card makes sense: budget started mid-month, and how fresh the bank data is
+  const notes = [];
+  if (desde.slice(0, 7) === m && d0 > 1) notes.push(`Budget started ${MESES[mo - 1].slice(0, 3)} ${d0}, so this month counts half (${fmt$(budget)})`);
+  const lastBank = live('transactions').filter(x => x.source === 'bot').map(x => x.date).sort().pop() || '';
+  if (isNow && lastBank && lastBank < today()) notes.push(`Bank data up to ${MESES[+lastBank.slice(5, 7) - 1].slice(0, 3)} ${+lastBank.slice(8, 10)}`);
   const diff = gastado - pace, rd = Math.round(Math.abs(diff));
   const pill = !isNow || !budget || left < 0 ? '' : rd < 1 ? '<span class="pp muted">Right on pace</span>'
     : `<span class="pp ${diff > 0 ? 'neg' : 'pos'}">${ico(diff > 0 ? 'up' : 'down', 2.6)}${fmt$(rd)} ${diff > 0 ? 'over' : 'under'} pace</span>`;
@@ -1105,7 +1110,8 @@ function viewResumen() {
         ${st ? `<div class="r"><div class="lbl">${st.l}</div><div style="font-size:15px;font-weight:700;margin-top:10px">${st.v}</div></div>` : ''}</div>
       ${pill || st ? `<div class="row" style="gap:8px;flex-wrap:wrap">${pill}${st ? `<span class="small muted" style="font-weight:500">${st.sub}</span>` : ''}</div>` : ''}
       ${paceChart(m, S, dim, d0, dayN, isNow)}
-      <div class="tiny muted" style="margin-top:10px">Counts: ${esc(aj('budget_categories').map(catLabel).join(', '))}${(aj('budget_payments') || []).length ? ' · only ' + esc(aj('budget_payments').map(payLabel).join(', ')) : ''}. Excludes trips and anything paid back to you.</div>
+      ${notes.length ? `<div class="small muted" style="margin-top:10px;font-weight:500">${notes.join(' · ')}</div>` : ''}
+      <div class="tiny muted" style="margin-top:6px">Counts: ${esc(aj('budget_categories').map(catLabel).join(', '))}${(aj('budget_payments') || []).length ? ' · only ' + esc(aj('budget_payments').map(payLabel).join(', ')) : ''}. Excludes trips and anything paid back to you.</div>
     </div>
     <div class="card tile"><div class="lbl">Income</div><b class="pos">${fmt$(ingresos)}</b>${vs(dI, 1)}</div>
     <div class="card tile"><div class="lbl">Expenses</div><b>${fmt$(gastos)}</b>${vs(dG, -1)}</div>
