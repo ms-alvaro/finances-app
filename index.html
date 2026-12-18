@@ -442,7 +442,7 @@ function put(tab, row, opts = {}) {
 function persist() { save(LS.db, DB); save(LS.dirty, DIRTY); updateSyncBadge(); }
 const dirtyCount = () => Object.values(DIRTY).reduce((s, o) => s + Object.keys(o).length, 0);
 
-const APP_VERSION = '2026.12.18-23';   // súbela junto con la caché de sw.js en cada versión
+const APP_VERSION = '2026.12.18-24';   // súbela junto con la caché de sw.js en cada versión
 /* ------------------------------------------------------------------ sincronización */
 let syncing = false, syncTimer = null;
 function scheduleSync(ms = 2500) { clearTimeout(syncTimer); syncTimer = setTimeout(() => syncNow(false), ms); }
@@ -588,6 +588,18 @@ function costeReal(m) {
   if (r && r.status !== 'not_claimed') return 0;
   return m.my_share !== '' && m.my_share != null ? num(m.my_share) : num(m.amount);
 }
+/** Money sent to a person (Zelle, Bizum, Revolut…): the bot files it as a transfer, but it is spending.
+    Card payments, Venmo top-ups and moves between own accounts are not. */
+const NOT_PEOPLE = /autopay|credit crd|card payment|payment thank|venmo payment|online transfer|transfer to (sav|chk)|fidelity|exchang|top.?up/i;
+function aPersona(m) {
+  if (m.deleted === '1' || m.type !== 'transfer') return 0;
+  const c = catLabel(m.category || '');
+  if (c !== 'Sent to people' && c !== 'Other' && c !== '') return 0;
+  if (NOT_PEOPLE.test(`${m.description} ${m.note}`)) return 0;
+  return num(m.my_share !== '' && m.my_share != null ? m.my_share : m.amount);
+}
+/** What a movement costs you in Summary: expenses (your share, minus what is paid back) plus money sent to people. */
+function gastoMes(m) { return costeReal(m) || aPersona(m); }
 function movsDelMes(month) { return live('transactions').filter(m => (m.date || '').startsWith(month)); }
 /* Day-to-day budget. Every rule is here, so a change is made in one place.
    - Which months: every month with data. From the month of budget_start on (the day is ignored: the
@@ -966,7 +978,7 @@ function viewMovs() {
   if (f === 'manual') M = M.filter(x => x.source === 'app');
   if (q) M = M.filter(x => `${x.description} ${catLabel(x.category)} ${payLabel(x.payment)} ${x.note} ${x.amount}`.toLowerCase().includes(q));
   M.sort((a, b) => (b.date + b.id).localeCompare(a.date + a.id));
-  const gastos = M.reduce((s, x) => s + costeReal(x), 0);
+  const gastos = M.reduce((s, x) => s + gastoMes(x), 0);
   const ingresos = M.filter(x => x.type === 'income').reduce((s, x) => s + num(x.amount), 0);
   let html = '', lastDay = '';
   for (const x of M) {
@@ -1169,17 +1181,17 @@ function saveReemb(id, ref) {
 function viewResumen() {
   const m = curMonth(), M = movsDelMes(m);
   const [y, mo] = m.split('-').map(Number);
-  const gastos = M.reduce((s, x) => s + costeReal(x), 0);
+  const gastos = M.reduce((s, x) => s + gastoMes(x), 0);
   const ingresos = M.filter(x => x.type === 'income' && catLabel(x.category) !== 'MIT reimbursement').reduce((s, x) => s + num(x.amount), 0);
   const byCat = {};
-  M.forEach(x => { const c = costeReal(x), k = catLabel(x.category || 'Other'); if (c) byCat[k] = (byCat[k] || 0) + c; });
+  M.forEach(x => { const c = gastoMes(x), k = x.type === 'transfer' ? 'Sent to people' : catLabel(x.category || 'Other'); if (c) byCat[k] = (byCat[k] || 0) + c; });
   const cats = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
   const maxCat = cats.length ? cats[0][1] : 1;
   const months = [];
   for (let k = 5; k >= 0; k--) {
     const d = new Date(y, mo - 1 - k, 1), key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
     const X = movsDelMes(key);
-    months.push({ key, g: X.reduce((s, x) => s + costeReal(x), 0), i: X.filter(x => x.type === 'income' && catLabel(x.category) !== 'MIT reimbursement').reduce((s, x) => s + num(x.amount), 0) });
+    months.push({ key, g: X.reduce((s, x) => s + gastoMes(x), 0), i: X.filter(x => x.type === 'income' && catLabel(x.category) !== 'MIT reimbursement').reduce((s, x) => s + num(x.amount), 0) });
   }
   const mmax = Math.max(1, ...months.map(x => Math.max(x.g, x.i)));
   const prevM = months[4], prevN = MESES[+prevM.key.slice(5) - 1].slice(0, 3);
