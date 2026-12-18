@@ -1,7 +1,7 @@
 /* Mis Finanzas – funcionamiento sin conexión (como Rutas de Estancos).
    La app se abre desde la copia guardada y, si hay internet, se actualiza en segundo plano.
    Las llamadas a Google (Apps Script) y a Finnhub no pasan por la caché. */
-const C = 'finanzas-v10';
+const C = 'finanzas-v11';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

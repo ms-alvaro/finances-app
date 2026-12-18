@@ -272,7 +272,21 @@ const dirtyCount = () => Object.values(DIRTY).reduce((s, o) => s + Object.keys(o
 let syncing = false, syncTimer = null;
 function scheduleSync(ms = 2500) { clearTimeout(syncTimer); syncTimer = setTimeout(() => syncNow(false), ms); }
 
+// Quita espacios y deshace enlaces envueltos (p. ej. al copiar desde Gmail: google.com/url?q=…)
+function cleanUrl(v) {
+  let u = String(v || '').trim().replace(/\s+/g, '');
+  for (let i = 0; i < 3; i++) {
+    try {
+      const x = new URL(u);
+      const inner = x.searchParams.get('q') || x.searchParams.get('url');
+      if (/(^|\.)google\.[a-z.]+$/.test(x.hostname) && x.pathname === '/url' && inner) { u = inner; continue; }
+    } catch {}
+    break;
+  }
+  return u;
+}
 async function syncNow(manual) {
+  CFG.url = cleanUrl(CFG.url);
   if (!CFG.url || !CFG.clave) { if (manual) openSettings(); return; }
   if (syncing) return;
   syncing = true; updateSyncBadge('…');
@@ -297,7 +311,8 @@ async function syncNow(manual) {
     CFG.lastSync = now(); CFG.lastError = '';
     if (manual) toast('Sincronizado');
   } catch (e) {
-    CFG.lastError = String(e.message || e);
+    const m = String(e.message || e);
+    CFG.lastError = /load failed|failed to fetch|networkerror/i.test(m) ? 'No se pudo conectar: revisa la dirección o tu conexión' : m;
     if (manual) toast('No se pudo sincronizar: ' + CFG.lastError);
   } finally {
     syncing = false; save(LS.cfg, CFG); persist(); render();
@@ -956,7 +971,8 @@ function openSettings() {
     <div class="tiny muted" style="margin-top:14px;text-align:center">Mis Finanzas ${VERSION} · los datos viven en tu hoja de Google y en este dispositivo</div>`);
 }
 function saveConn() {
-  CFG.url = document.getElementById('su').value.trim();
+  CFG.url = cleanUrl(document.getElementById('su').value);
+  document.getElementById('su').value = CFG.url;
   CFG.clave = document.getElementById('sk').value.trim();
   CFG.finnhub = document.getElementById('sf').value.trim();
   CFG.lastError = ''; save(LS.cfg, CFG);
