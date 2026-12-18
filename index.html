@@ -202,6 +202,13 @@ label.f{display:block;font-size:12px;color:var(--muted);margin:12px 0 5px;font-w
 .mbars .pair i.in{background:var(--acc)}
 .mbars span{font-size:11px;color:var(--muted)}
 .alloc{display:flex;align-items:center;gap:14px;margin-top:6px}
+.nwbar{display:flex;height:8px;border-radius:4px;overflow:hidden;gap:2px;margin:10px 0 4px}
+.nwbar i{display:block;height:100%}
+.nwg{margin-top:10px}
+.nwg .gh{display:flex;font-size:12px;color:var(--muted);font-weight:600;padding:6px 0 2px}
+.nwg .gh i{width:8px;height:8px;border-radius:2px;margin:4px 6px 0 0}
+.nwr{display:flex;align-items:baseline;gap:8px;font-size:14px;padding:5px 0;border-top:1px solid var(--line)}
+.nwr .s{font-size:12px;color:var(--muted)}
 .alloc .lg{flex:1;min-width:0;font-size:13px}
 .alloc .lg div{display:flex;align-items:center;gap:8px;margin:4px 0}
 .alloc .lg i{width:8px;height:8px;border-radius:2px;flex:none}
@@ -432,7 +439,7 @@ function put(tab, row, opts = {}) {
 function persist() { save(LS.db, DB); save(LS.dirty, DIRTY); updateSyncBadge(); }
 const dirtyCount = () => Object.values(DIRTY).reduce((s, o) => s + Object.keys(o).length, 0);
 
-const APP_VERSION = '2026.12.18-20';   // súbela junto con la caché de sw.js en cada versión
+const APP_VERSION = '2026.12.18-21';   // súbela junto con la caché de sw.js en cada versión
 /* ------------------------------------------------------------------ sincronización */
 let syncing = false, syncTimer = null;
 function scheduleSync(ms = 2500) { clearTimeout(syncTimer); syncTimer = setTimeout(() => syncNow(false), ms); }
@@ -694,6 +701,41 @@ const dash = (x, y1, y2) => `<path d="M${x.toFixed(1)} ${y1.toFixed(1)}V${y2.toF
 const endDot = (x, y, c = 'var(--acc)') => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.5" fill="${c}" stroke="var(--card)" stroke-width="1.5"/>`;
 
 /* ------------------------------------------------------------------ CARTERA */
+/* ------------------------------------------------------------------ PATRIMONIO (saldos que sube el bot) */
+const NW_KINDS = [['cash', 'Cash', 'var(--acc)'], ['savings', 'Savings', 'var(--soft)'], ['investment', 'Investments', 'var(--pos)'],
+  ['retirement', 'Retirement', '#8FA3BF'], ['other', 'Other', 'var(--muted)'], ['credit', 'Cards', 'var(--neg)'], ['loan', 'Loans', 'var(--neg)']];
+/** Net worth card: every account the bot reports (settings.account_balances), Fidelity at live prices. */
+function netWorthCard(fidelityLive) {
+  const d = aj('account_balances');
+  if (!d || !Array.isArray(d.accounts) || !d.accounts.length) return '';
+  const A = d.accounts.map(a => {
+    let v = a.balance_usd != null ? num(a.balance_usd) : num(a.balance);
+    const fid = a.kind === 'investment' && /fidelity/i.test(`${a.institution} ${a.name}`);
+    if (fid && fidelityLive > 0) v = fidelityLive;
+    const k = NW_KINDS.some(x => x[0] === a.kind) ? a.kind : 'other';
+    return { ...a, k, v, foreign: a.currency && a.currency !== 'USD' && a.balance_usd == null };
+  });
+  const usd = A.filter(a => !a.foreign);
+  const total = usd.reduce((s, a) => s + a.v, 0);
+  const assets = usd.filter(a => a.v > 0).reduce((s, a) => s + a.v, 0);
+  const debt = usd.filter(a => a.v < 0).reduce((s, a) => s - a.v, 0);
+  const groups = NW_KINDS.map(([k, label, col]) => ({ k, label, col, rows: A.filter(a => a.k === k).sort((x, y) => Math.abs(y.v) - Math.abs(x.v)) }))
+    .filter(g => g.rows.length).map(g => ({ ...g, sum: g.rows.filter(a => !a.foreign).reduce((s, a) => s + a.v, 0) }));
+  const asOf = d.as_of ? new Date(d.as_of) : null;
+  const old = a => a.updated && (Date.now() - new Date(a.updated + 'T12:00')) > 7 * 864e5;
+  const ago = a => new Date(a.updated + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  return `<div class="card span2">
+    <div class="hd"><div style="min-width:0"><div class="lbl">Net worth</div><div class="big">${fmt$(total)}</div></div>
+      <div class="r tiny muted" style="text-align:right">${fmt$(assets)} assets<br>${debt ? fmt$(debt) + ' owed' : ''}</div></div>
+    <div class="nwbar">${groups.filter(g => g.sum > 0).map(g => `<i style="flex:${g.sum};background:${g.col}" title="${esc(g.label)}"></i>`).join('')}</div>
+    <div class="nwg">${groups.map(g => `
+      <div class="gh"><i style="background:${g.col}"></i><span class="grow">${esc(g.label)}</span><span>${fmt$(g.sum)}</span></div>
+      ${g.rows.map(a => `<div class="nwr"><span class="grow ell">${esc(a.name)}${a.institution && !a.name.includes(a.institution) ? ` <span class="s">${esc(a.institution)}</span>` : ''}${old(a) ? ` <span class="s">· ${ago(a)}</span>` : ''}</span>
+        <b class="amt ${a.v < 0 ? 'neg' : ''}">${a.foreign ? `${esc(a.currency)} ${num(a.balance).toLocaleString('en-US', { maximumFractionDigits: 0 })}` : fmt$(a.v)}</b></div>`).join('')}`).join('')}</div>
+    ${asOf ? `<div class="tiny muted" style="margin-top:8px">Balances ${asOf.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}${A.some(a => a.foreign) ? ' · non-USD not in total' : ''}</div>` : ''}
+  </div>`;
+}
+
 function viewCartera() {
   const P = live('positions');
   if (!P.length) return `<div class="card empty">No positions yet. Sync, or tap + to add one.</div>`;
@@ -728,6 +770,7 @@ function viewCartera() {
   const COLS = ['var(--acc)', 'var(--soft)', 'var(--text)', '#8FA3BF', 'var(--warn)', 'var(--pos)'];
   return `
   <div class="bento">
+    ${netWorthCard(total)}
     <div class="card span2">
       <div class="hd"><div style="min-width:0"><div class="lbl">Portfolio value</div>
         <div class="big">${fmt$(total)}</div></div>${hc.top}</div>
