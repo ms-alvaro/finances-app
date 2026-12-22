@@ -1,9 +1,9 @@
 /* Mis Finanzas – works offline (same approach as Rutas de Estancos).
    The app always opens from the copy saved on the phone (instantly, with or without signal)
-   and, when online, refreshes that copy in the background. If the page changed, it tells the
-   open app, which reloads itself as soon as you are not typing ("Updating the app…").
+   and, when online, refreshes that copy in the background. It tells the open app
+   which version it got; if it is another one, the app reloads itself as soon as you are not typing ("Updating the app…").
    Calls to Google (Apps Script) and Finnhub never go through this cache. */
-const C = 'finanzas-v34';
+const C = 'finanzas-v35';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon.png', 'icon-192.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
@@ -35,16 +35,12 @@ self.addEventListener('activate', e => {
   })());
 });
 
-async function refresh(req, cache, cached) {
+async function refresh(req, cache) {
   try {
     const res = await fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' });
     if (!res || !res.ok) return res;
     const isPage = req.mode === 'navigate' || /(\/|index\.html)$/.test(new URL(req.url).pathname);
-    let changed = false, version = null;
-    if (cached && isPage) {
-      const [a, b] = await Promise.all([cached.text(), res.clone().text()]);
-      changed = a !== b; version = versionOf(b);
-    }
+    const version = isPage ? versionOf(await res.clone().text()) : null;
     if (isPage) {
       // the page is stored under both names ('./' and 'index.html') so an old copy is never opened
       const scope = self.registration.scope;
@@ -54,7 +50,7 @@ async function refresh(req, cache, cached) {
       const key = new URL(req.url); key.search = '';
       await cache.put(key.href, res.clone());
     }
-    if (changed && version) tell(version);   // not awaited: never holds up a new worker
+    if (version) tell(version);   // every time: an open page may have missed it, and it ignores its own version. Not awaited: never holds up a new worker
     return res;
   } catch (err) {
     return null;
@@ -71,7 +67,7 @@ self.addEventListener('fetch', e => {
     const isPage = req.mode === 'navigate' || /(\/|index\.html)$/.test(u.pathname);
     const key = isPage ? new URL('index.html', self.registration.scope).href : (() => { const k = new URL(req.url); k.search = ''; return k.href; })();
     const cached = await cache.match(key);
-    const fresh = refresh(req, cache, cached ? cached.clone() : null);
+    const fresh = refresh(req, cache);
     e.waitUntil(fresh);
     if (cached) return cached;
     const res = await fresh;
