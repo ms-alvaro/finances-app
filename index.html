@@ -468,7 +468,7 @@ function put(tab, row, opts = {}) {
 function persist() { save(LS.db, DB); save(LS.dirty, DIRTY); updateSyncBadge(); }
 const dirtyCount = () => Object.values(DIRTY).reduce((s, o) => s + Object.keys(o).length, 0);
 
-const APP_VERSION = '2026.12.22-3';   // súbela junto con la caché de sw.js en cada versión
+const APP_VERSION = '2026.12.22-4';   // súbela junto con la caché de sw.js en cada versión
 /* ------------------------------------------------------------------ sincronización */
 let syncing = false, syncTimer = null;
 function scheduleSync(ms = 2500) { clearTimeout(syncTimer); syncTimer = setTimeout(() => syncNow(false), ms); }
@@ -546,7 +546,7 @@ async function freshen() {
   try { if (!syncing) await syncNow(false); while (syncing) await new Promise(r => setTimeout(r, 150)); } catch {}
   clearTimeout(t); done();
 }
-setInterval(() => { if (document.visibilityState === 'visible') syncNow(false); }, 120000);
+setInterval(() => { if (document.visibilityState === 'visible') { syncNow(false); refreshQuotes(false); } }, 120000);
 
 function updateSyncBadge(txt) {
   const dot = document.getElementById('syncDot'), t = document.getElementById('syncTxt');
@@ -749,37 +749,39 @@ const endDot = (x, y, c = 'var(--acc)') => `<circle cx="${x.toFixed(1)}" cy="${y
 const areaFill = (id, d, x0, x1, yb) => `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--acc);stop-opacity:.26"/><stop offset="1" style="stop-color:var(--acc);stop-opacity:0"/></linearGradient></defs><path d="${d} L${x1.toFixed(1)} ${yb.toFixed(1)} L${x0.toFixed(1)} ${yb.toFixed(1)} Z" fill="url(#${id})"/>`;
 
 /* ------------------------------------------------------------------ NEWS
-   Web only. Once a day the page reads the public RSS of WSJ and MarketWatch and picks the stories here,
-   on the device: nothing about your holdings is sent anywhere. If the Apps Script News.gs is ever
+   Web only. Once a day the page reads the public RSS of the NYT, WSJ and MarketWatch and picks the most
+   important stories of any kind here, on the device: nothing about your holdings is sent anywhere. If the Apps Script News.gs is ever
    installed, its settings.news_today is used instead. With no stories the tab and the banner are hidden. */
 // The native iOS shell opens this same page: its web view has no "Safari/" in the user agent
 // (a web app saved to the home screen doesn't either, but that one reports standalone).
 const NATIVE_APP = /iPhone|iPad|iPod/.test(navigator.userAgent) && !/Safari\//.test(navigator.userAgent) && navigator.standalone !== true;
-const NEWS_FEEDS = ['RSSMarketsMain', 'socialeconomyfeed', 'mw_topstories', 'WSJcomUSBusiness', 'RSSWSJD'];
-const NEWS_GENERAL = 3;   // the first ones are about markets and the economy; the rest only serve your holdings
-const NEWS_FUNDS = {      // index funds have no news of their own: follow their market
-  FXAIX: ['S&P 500', /\b(s&p|stock market|wall street|dow|nasdaq|(u\.s\.|tech) stocks|bull market|bear market)\b/i],
-  FSPSX: ['international stocks', /\b(europe(an)?|japan(ese)?|ecb|eurozone|bank of england|global stocks|international stocks)\b/i],
-  FPADX: ['emerging markets', /\b(emerging markets?|china|chinese|india|taiwan|brazil|korea)\b/i],
-};
-const NEWS_CASH = ['SPAXX', 'FDRXX', 'FCASH', 'CASH', 'USD'];
-const NEWS_WORDS = /\b(stocks?|markets?|s&p|nasdaq|dow|wall street|fed|inflation|interest rates?|rate (cut|hike)s?|treasur(y|ies)|bonds?|yields?|econom(y|ic)|gdp|recession|jobs|unemployment|consumer|tariffs?|oil|dollar|earnings|investors?)\b/i;
-const NEWS_NOT = /^['"‘“]?(i|i['’](m|ve|d|ll)|my|we|we['’](re|ve)|should i|am i)\s|must[- ](own|buy|have)|no[- ]brainer|(stocks?|etfs?) to (buy|own)|should you (buy|sell)/i;   // advice columns, stock tips
+const DJ = 'https://feeds.content.dowjones.io/public/rss/', NYT = 'https://rss.nytimes.com/services/xml/rss/nyt/';
+// [address, section, weight]. Editors put the big stories first, so the position in the feed counts too.
+const NEWS_FEEDS = [
+  [NYT + 'HomePage.xml', 'Top story', 1.5], [NYT + 'US.xml', 'U.S.', .8], [NYT + 'World.xml', 'World', 1], [NYT + 'Business.xml', 'Business', .8],
+  [DJ + 'RSSWorldNews', 'World', 1], [DJ + 'RSSMarketsMain', 'Markets', 1], [DJ + 'socialeconomyfeed', 'Economy', 1],
+  [DJ + 'WSJcomUSBusiness', 'Business', .8], [DJ + 'RSSWSJD', 'Technology', .7], [DJ + 'mw_topstories', 'Markets', .5],
+];
+// not news: advice columns, stock tips, lists, opinion, lifestyle
+const NEWS_NOT = /^['"‘“]?(i|i['’](m|ve|d|ll)|my|we|we['’](re|ve)|should i|am i|you asked|how to|opinion)\b|must[- ](own|buy|have)|no[- ]brainer|(stocks?|etfs?) to (buy|own)|should you|\b(quiz|recipes?|gifts?|coolest|best (books|movies|shows|photos)|\d+ (charts|photos|things|ways)|risk report|calendar|roundup|market talk)\b/i;
+const NEWS_NOT_URL = /\/(opinion|style|arts|dining|well|travel|books|lifestyle|personal-finance|real-estate|games|crosswords|podcasts|video|interactive)\//;
+const NEWS_SECTIONS = { world: 'World', us: 'U.S.', 'us-news': 'U.S.', politics: 'U.S.', business: 'Business', finance: 'Markets', economy: 'Economy', technology: 'Technology', tech: 'Technology', science: 'Science', health: 'Health', climate: 'Climate' };
+const NEWS_COMMON = new Set('about after against amid among could from have into more most news over says said than that their them they this those through under what when where which while will with would year years week today people first last down back make makes made being were been also just some other your'.split(' '));
 let NEWS_WEB = load(LS.news, null), newsBusy = false, newsTry = 0;
 
 async function loadNews() {
-  if (NATIVE_APP || newsBusy || (NEWS_WEB && NEWS_WEB.date === today()) || !live('positions').length) return;
+  if (NATIVE_APP || newsBusy || (NEWS_WEB && NEWS_WEB.v === 2 && NEWS_WEB.date === today()) || !live('positions').length) return;
   if (Date.now() - newsTry < 6e5) return;            // after a failure, wait 10 minutes
   newsBusy = true; newsTry = Date.now();
   try {
-    const feeds = await Promise.all(NEWS_FEEDS.map(async f => {
+    const feeds = await Promise.all(NEWS_FEEDS.map(async ([url]) => {
       try {
-        const r = await fetch('https://feeds.content.dowjones.io/public/rss/' + f, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(15000) });
+        const r = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(15000) });
         return r.ok ? parseNews(await r.text()) : [];
       } catch { return []; }
     }));
     const items = pickNews(feeds);
-    if (items.length) { NEWS_WEB = { date: today(), items }; save(LS.news, NEWS_WEB); if (UI.tab === 'summary' || UI.tab === 'news') render(); else renderNav(); }
+    if (items.length) { NEWS_WEB = { v: 2, date: today(), items }; save(LS.news, NEWS_WEB); if (UI.tab === 'summary' || UI.tab === 'news') render(); else renderNav(); }
   } finally { newsBusy = false; }
 }
 function parseNews(xml) {
@@ -789,40 +791,54 @@ function parseNews(xml) {
   const cut = (t, n) => t.length <= n ? t : t.slice(0, n).replace(/\s+\S*$/, '') + '…';
   return [...doc.getElementsByTagName('item')].map(it => {
     const url = get(it, 'link').replace(/([?&])mod=[^&]*&?/, '$1').replace(/[?&]$/, ''), when = new Date(get(it, 'pubDate'));
-    return { id: url, url, when, title: cut(plain(get(it, 'title')), 160), text: cut(plain(get(it, 'description')), 260), src: /marketwatch/.test(url) ? 'MarketWatch' : 'WSJ' };
-  }).filter(n => /^https:\/\//.test(n.url) && n.title && !isNaN(n.when) && !NEWS_NOT.test(n.title)).sort((a, b) => b.when - a.when);
+    return { id: url, url, when, title: cut(plain(get(it, 'title')), 160), text: cut(plain(get(it, 'description')), 260), src: /marketwatch\.com/.test(url) ? 'MarketWatch' : /nytimes\.com/.test(url) ? 'NYT' : 'WSJ' };
+  }).filter(n => /^https:\/\//.test(n.url) && n.title && !isNaN(n.when) && !NEWS_NOT.test(n.title) && !NEWS_NOT_URL.test(n.url));
 }
-/** Same link, or headlines that share most of their words. */
+const newsWords = t => new Set(t.toLowerCase().replace(/\b([a-z])\.([a-z])\./g, '$1$2').split(/[^a-z0-9]+/)
+  .map(w => w.replace(/(ions?|ing|ed|es|s)$/, '')).filter(w => (w.length > 3 || w === 'ai') && !NEWS_COMMON.has(w)));
+/** Same event told by two articles: the same link, or headline and summary sharing enough of their words. */
 function sameStory(a, b) {
-  const w = t => [...new Set(t.toLowerCase().split(/[^a-z0-9]+/).filter(x => x.length > 3))], x = w(a.title), y = w(b.title);
-  const both = x.filter(k => y.includes(k)).length;
-  return a.url === b.url || (both >= 3 && both / Math.min(x.length, y.length) >= 0.6);
+  if (a.url === b.url) return true;
+  const both = (x, y) => [...x].filter(w => y.has(w)).length;
+  const t = both(a.tw, b.tw), all = both(a.aw, b.aw);
+  return t >= 3 || (t >= 2 && all >= 4);
 }
-/** Up to 7 a day: at most 4 about your holdings (2 each, taking turns, largest first), then the market. */
+/** The 7 most important stories: high on the page, told by both newspapers, recent. At most 2 per section (3 from the world). */
 function pickNews(feeds) {
-  const held = live('positions').map(p => ({ t: String(p.symbol || '').toUpperCase(), name: String(p.name || ''), worth: num(p.quantity) * num(p.price) }))
-    .filter((p, i, l) => p.t && p.worth > 0 && !NEWS_CASH.includes(p.t) && l.findIndex(q => q.t === p.t) === i).sort((a, b) => b.worth - a.worth);
-  const all = feeds.flat().sort((a, b) => b.when - a.when);
-  for (const hours of [30, 80]) {                     // quiet days and weekends: look further back
-    const out = [], fresh = n => Date.now() - n.when < hours * 36e5;
-    const add = (n, ticker, via) => {
-      if (out.some(o => sameStory(o, n))) return false;
-      out.push({ id: n.id, ticker, via, src: n.src, at: n.when.toISOString(), title: n.title, text: n.text, url: n.url }); return true;
-    };
-    const queues = held.map(p => {
-      const f = NEWS_FUNDS[p.t];
-      if (f) return all.filter(n => fresh(n) && f[1].test(n.title));
-      const word = p.name.replace(/^THE\s+/i, '').split(/[\s,.]+/)[0], esc_ = x => x.replace(/[^A-Za-z0-9]/g, '\\$&');
-      const re = new RegExp('(^|[^A-Za-z0-9])(' + [p.t, ...(word.length >= 4 ? [word] : [])].map(esc_).join('|') + ')(?![A-Za-z0-9])', p.t.length > 2 ? 'i' : '');
-      return all.filter(n => fresh(n) && (re.test(n.title) || re.test(n.text)));
+  const held = live('positions').filter(p => num(p.quantity) > 0 && /^(?![A-Z]{4}X$)[A-Z][A-Z.]{0,4}$/.test(p.symbol || '')).map(p => {   // companies, not funds or cash
+    const word = String(p.name || '').replace(/^THE\s+/i, '').split(/[\s,.]+/)[0], esc_ = x => x.replace(/[^A-Za-z0-9]/g, '\\$&');
+    const names = [...(p.symbol.length > 2 ? [p.symbol] : []), ...(word.length >= 4 ? [word] : [])].map(esc_);
+    return { t: p.symbol, re: names.length ? new RegExp('\\b(' + names.join('|') + ')\\b', 'i') : /$^/ };
+  });
+  const groups = [];
+  feeds.forEach((list, f) => {
+    const [, section, weight] = NEWS_FEEDS[f];
+    list.forEach((n, rank) => {
+      const h = (Date.now() - n.when) / 36e5;
+      if (h > 36 || h < -1) return;
+      n.tw = newsWords(n.title); n.aw = newsWords(n.title + ' ' + n.text);
+      n.section = section; n.pts = weight * (rank ? 1 / (1 + rank * .15) : 1.5) * (h < 12 ? 1 : h < 24 ? .85 : .6);
+      const g = groups.find(g => g.some(m => sameStory(m, n)));
+      if (g) g.push(n); else groups.push([n]);
     });
-    for (let round = 0; round < 2; round++) held.forEach((p, i) => {
-      while (out.length < 4 && queues[i].length) if (add(queues[i].shift(), p.t, NEWS_FUNDS[p.t] ? NEWS_FUNDS[p.t][0] : '')) break;
-    });
-    const mk = feeds.slice(0, NEWS_GENERAL).map(f => f.filter(n => fresh(n) && NEWS_WORDS.test(n.title)));
-    while (out.length < 7 && mk.some(q => q.length)) mk.forEach(q => { while (out.length < 7 && q.length) if (add(q.shift(), 'Market', '')) break; });
-    if (out.length >= 4 || hours === 80) return out;
+  });
+  const ranked = groups.map(g => {
+    const best = g.reduce((a, b) => (b.text && (!a.text || b.pts > a.pts) ? b : a)), papers = [...new Set(g.map(n => n.src))];
+    const own = held.find(p => p.re.test(best.title)), section = NEWS_SECTIONS[(best.url.match(/\.com\/(?:\d+\/\d+\/\d+\/)?([a-z-]+)\//) || [])[1]] || best.section;
+    const pts = papers.reduce((t, p) => t + Math.max(...g.filter(n => n.src === p).map(n => n.pts)), 0) * (papers.length > 1 ? 1.5 : 1) + (own ? .2 : 0);
+    return { best, papers, own, section, pts, words: g.map(n => n.tw) };
+  }).sort((a, b) => b.pts - a.pts);
+  const out = [], per = {}, told = [];
+  for (const r of ranked) {
+    if (out.length === 7) break;
+    if ((per[r.section] || 0) >= (r.section === 'World' ? 3 : 2)) continue;
+    if (told.some(a => r.words.some(b => [...a].filter(w => b.has(w)).length >= 2))) continue;   // another angle of a story already in
+    told.push(...r.words);
+    per[r.section] = (per[r.section] || 0) + 1;
+    const n = r.best;
+    out.push({ id: n.url, ticker: r.own ? r.own.t : r.section, held: !!r.own, papers: r.papers, src: n.src, at: n.when.toISOString(), title: n.title, text: n.text, url: n.url });
   }
+  return out;
 }
 function newsData() {
   const none = { date: today(), items: [] }, d = aj('news_today'), ok = d && Array.isArray(d.items) && d.items.length;
@@ -839,18 +855,18 @@ function newsAgo(n) {
 }
 /** Stories from an earlier day (the daily run failed or hasn't happened yet) are not called "today". */
 const newsOld = d => d.date < today();
-function heldTickers() { return new Set(live('positions').map(p => String(p.symbol || p.ticker || '').toUpperCase()).filter(Boolean)); }
+const newsHeld = n => n.held ?? (n.ticker !== 'Market');   // News.gs stories have no "held" mark
 function newsWhy(n) {
-  if (n.ticker === 'Market') return '<b>Market</b> · general news';
-  const p = live('positions').find(p => String(p.symbol || p.ticker || '').toUpperCase() === n.ticker);
-  return p ? `<b>You own ${esc(n.ticker)}</b> · ${n.via ? `follows ${esc(n.via)}` : `${num(p.quantity).toLocaleString('en-US', { maximumFractionDigits: 3 })} shares`}` : `<b>${esc(n.ticker)}</b> · related to your portfolio`;
+  const p = newsHeld(n) && live('positions').find(p => String(p.symbol || '').toUpperCase() === n.ticker);
+  if (p) return `<b>You own ${esc(n.ticker)}</b> · ${n.via ? `follows ${esc(n.via)}` : `${num(p.quantity).toLocaleString('en-US', { maximumFractionDigits: 3 })} shares`}`;
+  return n.papers && n.papers.length > 1 ? `<b>Big story</b> · in ${esc(n.papers.join(' and '))}` : `<b>${esc(n.ticker)}</b> · among today’s top stories`;
 }
 function newsBanner() {
   if (!hasNews()) return '';
   const d = newsData(), st = newsState(), left = d.items.filter(n => !st.done.includes(n.id));
-  const mine = left.filter(n => n.ticker !== 'Market').length;
+  const mine = left.filter(newsHeld).length;
   return `<div class="card"><button class="newsbar" onclick="go('news')"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${NEWS_ICO}</svg></span>
-    <span class="grow"><b style="font-size:15px">${left.length ? `${left.length} ${left.length === 1 ? 'story' : 'stories'}${newsOld(d) ? '' : ' today'}` : 'You’re up to date'}</b><br><span class="small muted">${left.length ? `${mine} about your holdings · ${Math.max(1, Math.round(left.length * 0.4))} min read` : `${st.kept.length} saved for later`}</span></span>${ico('right')}</button></div>`;
+    <span class="grow"><b style="font-size:15px">${left.length ? `${left.length} ${left.length === 1 ? 'story' : 'stories'}${newsOld(d) ? '' : ' today'}` : 'You’re up to date'}</b><br><span class="small muted">${left.length ? `${mine ? `${mine} about your holdings` : 'The most important today'} · ${Math.max(1, Math.round(left.length * 0.4))} min read` : `${st.kept.length} saved for later`}</span></span>${ico('right')}</button></div>`;
 }
 function viewNews() {
   const d = newsData(), st = newsState(), left = d.items.filter(n => !st.done.includes(n.id));
@@ -858,12 +874,12 @@ function viewNews() {
   const head = `<div class="nwhead"><div><div class="lbl">${day}</div><b style="font-size:15px">${left.length ? `${d.items.length - left.length + 1} of ${d.items.length}` : 'All read'}</b></div><span class="tiny muted">Swipe → save · ← skip</span></div>
     <div class="nwprog">${d.items.map(n => `<i class="${st.done.includes(n.id) ? 'on' : ''}"></i>`).join('')}</div>`;
   const kept = d.items.filter(n => st.kept.includes(n.id));
-  const savedList = kept.length ? `<div class="card"><div class="lbl" style="margin-bottom:4px">Saved today</div>${kept.map(n => `<a class="nwrow" href="${esc(newsUrl(n))}" target="_blank" rel="noopener" style="color:inherit;text-decoration:none"><span class="tk ${n.ticker === 'Market' ? 'mk' : ''}" style="font-weight:700;font-size:12px;padding:2px 7px;border-radius:6px;background:var(--tint);color:var(--acc-tx);flex:none">${esc(n.ticker)}</span><span class="grow small">${esc(n.title)}</span></a>`).join('')}</div>` : '';
+  const savedList = kept.length ? `<div class="card"><div class="lbl" style="margin-bottom:4px">Saved today</div>${kept.map(n => `<a class="nwrow" href="${esc(newsUrl(n))}" target="_blank" rel="noopener" style="color:inherit;text-decoration:none"><span class="tk ${newsHeld(n) ? '' : 'mk'}" style="font-weight:700;font-size:12px;padding:2px 7px;border-radius:6px;background:var(--tint);color:var(--acc-tx);flex:none">${esc(n.ticker)}</span><span class="grow small">${esc(n.title)}</span></a>`).join('')}</div>` : '';
   if (!left.length) return head + `<div class="card nwdone"><div class="big">${ico('check', 2.4)}</div><b style="font-size:18px">You’re up to date</b><div class="small muted" style="margin-top:4px">New stories arrive tomorrow.</div>
     <button class="chip" style="margin-top:14px;background:var(--chip)" onclick="newsReset()">Read again</button></div>` + savedList;
   const cards = left.slice(0, 3).map((n, i) => i ? `<div class="ncard" aria-hidden="true" style="z-index:${10 - i};transform:translateY(${i * 12}px) scale(${1 - i * 0.04});pointer-events:none"></div>` : `<article class="ncard" data-id="${esc(n.id)}" style="z-index:10">
       <span class="stamp keep">SAVE</span><span class="stamp skip">SKIP</span>
-      <div class="src"><span class="tk ${n.ticker === 'Market' ? 'mk' : ''}">${esc(n.ticker)}</span>${esc(n.src)} · ${esc(newsAgo(n))} ago</div>
+      <div class="src"><span class="tk ${newsHeld(n) ? '' : 'mk'}">${esc(n.ticker)}</span>${esc(n.src)} · ${esc(newsAgo(n))} ago</div>
       <h2>${esc(n.title)}</h2><p>${esc(n.text)}</p><div class="why">${newsWhy(n)}</div></article>`).reverse().join('');
   return head + `<div class="stack">${cards}</div>
     <div class="nact"><button onclick="newsAct('skip')" aria-label="Skip">${ico('close', 2.4)}</button><button class="read" onclick="newsOpen()" aria-label="Read the article"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M9 7h8v8"/></svg></button><button class="keep" onclick="newsAct('keep')" aria-label="Save for later"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12v16l-6-4-6 4z"/></svg></button></div>` + savedList;
