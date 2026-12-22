@@ -402,7 +402,7 @@ let DIRTY = load(LS.dirty, {});
 let CFG = load(LS.cfg, { url: '', key: '', finnhub: '', lastSync: '', lastError: '' });
 let QUOTES = load(LS.quotes, {});
 let UI = load(LS.ui, { tab: 'portfolio', month: '', filter: 'all', rfilter: 'pending' });
-if (!['portfolio', 'transactions', 'reimbursements', 'summary'].includes(UI.tab)) UI.tab = 'portfolio';
+if (!['portfolio', 'transactions', 'reimbursements', 'summary', 'news'].includes(UI.tab)) UI.tab = 'portfolio';
 
 const DEFAULTS = {
   budget_monthly: 900,
@@ -468,7 +468,7 @@ function put(tab, row, opts = {}) {
 function persist() { save(LS.db, DB); save(LS.dirty, DIRTY); updateSyncBadge(); }
 const dirtyCount = () => Object.values(DIRTY).reduce((s, o) => s + Object.keys(o).length, 0);
 
-const APP_VERSION = '2026.12.22-1';   // súbela junto con la caché de sw.js en cada versión
+const APP_VERSION = '2026.12.22-2';   // súbela junto con la caché de sw.js en cada versión
 /* ------------------------------------------------------------------ sincronización */
 let syncing = false, syncTimer = null;
 function scheduleSync(ms = 2500) { clearTimeout(syncTimer); syncTimer = setTimeout(() => syncNow(false), ms); }
@@ -696,7 +696,7 @@ const NAV = [
   ['news', 'News', NEWS_ICO],
 ];
 function renderNav() {
-  document.getElementById('nav').innerHTML = NAV.map(([k, l, svg, sh]) =>
+  document.getElementById('nav').innerHTML = NAV.filter(n => n[0] !== 'news' || hasNews()).map(([k, l, svg, sh]) =>
     `<button class="${UI.tab === k ? 'on' : ''}" ${UI.tab === k ? 'aria-current="page"' : ''} aria-label="${l}" onclick="go('${k}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${svg}</svg><span aria-hidden="true">${sh || l}</span></button>`).join('');
 }
 function go(t) { UI.tab = t; save(LS.ui, UI); window.scrollTo(0, 0); render(); if (t === 'portfolio') refreshQuotes(false); }
@@ -706,6 +706,7 @@ function fabClick() {
   else editMov(null);
 }
 function render() {
+  if (UI.tab === 'news' && !hasNews()) UI.tab = 'summary';
   renderNav(); updateSyncBadge();
   document.getElementById('title').textContent = NAV.find(n => n[0] === UI.tab)[1];
   // en Movimientos y Resumen el selector de mes va en la cabecera; el "+" siempre visible (en Resumen añade un movimiento)
@@ -747,48 +748,52 @@ const endDot = (x, y, c = 'var(--acc)') => `<circle cx="${x.toFixed(1)}" cy="${y
 // soft accent fill under a line, fading to transparent at the bottom of the plot
 const areaFill = (id, d, x0, x1, yb) => `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--acc);stop-opacity:.26"/><stop offset="1" style="stop-color:var(--acc);stop-opacity:0"/></linearGradient></defs><path d="${d} L${x1.toFixed(1)} ${yb.toFixed(1)} L${x0.toFixed(1)} ${yb.toFixed(1)} Z" fill="url(#${id})"/>`;
 
-/* ------------------------------------------------------------------ NEWS (prototype)
-   Once a day the Apps Script will fill settings.news_today from public RSS (Yahoo Finance per held
-   ticker + top market headlines). Until then the prototype shows sample stories. */
-const NEWS_SAMPLE = { date: new Date().toISOString().slice(0, 10), sample: true, items: [
-  { id: 'n1', ticker: 'FXAIX', src: 'Reuters', ago: '2h', title: 'S&P 500 ends the week at a record as tech rebounds', text: 'Stocks rose for a third straight session, led by chipmakers and software. Investors are betting on rate cuts next year after softer inflation data.', url: 'https://finance.yahoo.com/' },
-  { id: 'n2', ticker: 'NVDA', src: 'Bloomberg', ago: '4h', title: 'Nvidia shares climb on strong data-center demand', text: 'Analysts raised price targets after supply-chain checks pointed to higher shipments of AI accelerators in the first quarter.', url: 'https://finance.yahoo.com/' },
-  { id: 'n3', ticker: 'Market', src: 'WSJ', ago: '5h', title: 'Fed signals a slower pace of rate cuts in 2027', text: 'Officials projected two cuts next year, down from four, citing a resilient labor market. Bond yields edged higher after the decision.', url: 'https://finance.yahoo.com/' },
-  { id: 'n4', ticker: 'Market', src: 'CNBC', ago: '6h', title: 'Holiday sales on track for a record season', text: 'Retailers reported strong online demand through mid-December, easing worries about a slowdown in consumer spending.', url: 'https://finance.yahoo.com/' },
-  { id: 'n5', ticker: 'Market', src: 'Financial Times', ago: '8h', title: 'Oil slips as OPEC+ weighs higher output', text: 'Brent fell below $70 a barrel. Energy stocks lagged the broader market for the week.', url: 'https://finance.yahoo.com/' },
-] };
-function newsData() { const d = aj('news_today'); return d && Array.isArray(d.items) && d.items.length ? d : NEWS_SAMPLE; }
+/* ------------------------------------------------------------------ NEWS
+   Every morning the Apps Script (News.gs) fills settings.news_today from public RSS: stories about
+   your holdings first, then the market. Without stories (script not installed) the tab and the
+   Summary banner stay hidden. */
+function newsData() { const d = aj('news_today'); return d && Array.isArray(d.items) ? d : { date: today(), items: [] }; }
+const hasNews = () => newsData().items.length > 0;
 function newsState() { const d = newsData(); if (!UI.news || UI.news.date !== d.date) { UI.news = { date: d.date, done: [], kept: [] }; save(LS.ui, UI); } return UI.news; }
+const newsUrl = n => /^https:\/\//i.test(n.url || '') ? n.url : 'https://finance.yahoo.com/';
+function newsAgo(n) {
+  if (!n.at) return n.ago || '';
+  const h = Math.max(0, (Date.now() - new Date(n.at)) / 36e5);
+  return h < 1 ? `${Math.max(1, Math.round(h * 60))}m` : h < 24 ? `${Math.round(h)}h` : `${Math.round(h / 24)}d`;
+}
+/** Stories from an earlier day (the daily run failed or hasn't happened yet) are not called "today". */
+const newsOld = d => d.date < today();
 function heldTickers() { return new Set(live('positions').map(p => String(p.symbol || p.ticker || '').toUpperCase()).filter(Boolean)); }
 function newsWhy(n) {
-  if (n.ticker === 'Market') return '<b>Market</b> · affects your whole portfolio';
+  if (n.ticker === 'Market') return '<b>Market</b> · general news';
   const p = live('positions').find(p => String(p.symbol || p.ticker || '').toUpperCase() === n.ticker);
-  return p ? `<b>You own ${n.ticker}</b> · ${num(p.quantity).toLocaleString('en-US', { maximumFractionDigits: 3 })} shares` : `<b>${n.ticker}</b> · related to your portfolio`;
+  return p ? `<b>You own ${esc(n.ticker)}</b> · ${n.via ? `follows ${esc(n.via)}` : `${num(p.quantity).toLocaleString('en-US', { maximumFractionDigits: 3 })} shares`}` : `<b>${esc(n.ticker)}</b> · related to your portfolio`;
 }
 function newsBanner() {
+  if (!hasNews()) return '';
   const d = newsData(), st = newsState(), left = d.items.filter(n => !st.done.includes(n.id));
   const mine = left.filter(n => n.ticker !== 'Market').length;
   return `<div class="card"><button class="newsbar" onclick="go('news')"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${NEWS_ICO}</svg></span>
-    <span class="grow"><b style="font-size:15px">${left.length ? `${left.length} stories today` : 'You’re up to date'}</b><br><span class="small muted">${left.length ? `${mine} about your holdings · 2 min read` : `${st.kept.length} saved for later`}</span></span>${ico('right')}</button></div>`;
+    <span class="grow"><b style="font-size:15px">${left.length ? `${left.length} ${left.length === 1 ? 'story' : 'stories'}${newsOld(d) ? '' : ' today'}` : 'You’re up to date'}</b><br><span class="small muted">${left.length ? `${mine} about your holdings · ${Math.max(1, Math.round(left.length * 0.4))} min read` : `${st.kept.length} saved for later`}</span></span>${ico('right')}</button></div>`;
 }
 function viewNews() {
   const d = newsData(), st = newsState(), left = d.items.filter(n => !st.done.includes(n.id));
   const day = new Date(d.date + 'T12:00').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
-  const head = `<div class="nwhead"><div><div class="lbl">${day}${d.sample ? ' · sample stories' : ''}</div><b style="font-size:15px">${left.length ? `${d.items.length - left.length + 1} of ${d.items.length}` : 'All read'}</b></div><span class="tiny muted">Swipe → save · ← skip</span></div>
+  const head = `<div class="nwhead"><div><div class="lbl">${day}</div><b style="font-size:15px">${left.length ? `${d.items.length - left.length + 1} of ${d.items.length}` : 'All read'}</b></div><span class="tiny muted">Swipe → save · ← skip</span></div>
     <div class="nwprog">${d.items.map(n => `<i class="${st.done.includes(n.id) ? 'on' : ''}"></i>`).join('')}</div>`;
   const kept = d.items.filter(n => st.kept.includes(n.id));
-  const savedList = kept.length ? `<div class="card"><div class="lbl" style="margin-bottom:4px">Saved today</div>${kept.map(n => `<a class="nwrow" href="${esc(n.url)}" target="_blank" rel="noopener" style="color:inherit;text-decoration:none"><span class="tk ${n.ticker === 'Market' ? 'mk' : ''}" style="font-weight:700;font-size:12px;padding:2px 7px;border-radius:6px;background:var(--tint);color:var(--acc-tx);flex:none">${esc(n.ticker)}</span><span class="grow small">${esc(n.title)}</span></a>`).join('')}</div>` : '';
+  const savedList = kept.length ? `<div class="card"><div class="lbl" style="margin-bottom:4px">Saved today</div>${kept.map(n => `<a class="nwrow" href="${esc(newsUrl(n))}" target="_blank" rel="noopener" style="color:inherit;text-decoration:none"><span class="tk ${n.ticker === 'Market' ? 'mk' : ''}" style="font-weight:700;font-size:12px;padding:2px 7px;border-radius:6px;background:var(--tint);color:var(--acc-tx);flex:none">${esc(n.ticker)}</span><span class="grow small">${esc(n.title)}</span></a>`).join('')}</div>` : '';
   if (!left.length) return head + `<div class="card nwdone"><div class="big">${ico('check', 2.4)}</div><b style="font-size:18px">You’re up to date</b><div class="small muted" style="margin-top:4px">New stories arrive tomorrow morning.</div>
     <button class="chip" style="margin-top:14px;background:var(--chip)" onclick="newsReset()">Read again</button></div>` + savedList;
-  const cards = left.slice(0, 3).map((n, i) => i ? `<div class="ncard" aria-hidden="true" style="z-index:${10 - i};transform:translateY(${i * 12}px) scale(${1 - i * 0.04});pointer-events:none"></div>` : `<article class="ncard" data-id="${n.id}" style="z-index:10">
+  const cards = left.slice(0, 3).map((n, i) => i ? `<div class="ncard" aria-hidden="true" style="z-index:${10 - i};transform:translateY(${i * 12}px) scale(${1 - i * 0.04});pointer-events:none"></div>` : `<article class="ncard" data-id="${esc(n.id)}" style="z-index:10">
       <span class="stamp keep">SAVE</span><span class="stamp skip">SKIP</span>
-      <div class="src"><span class="tk ${n.ticker === 'Market' ? 'mk' : ''}">${esc(n.ticker)}</span>${esc(n.src)} · ${esc(n.ago)} ago</div>
+      <div class="src"><span class="tk ${n.ticker === 'Market' ? 'mk' : ''}">${esc(n.ticker)}</span>${esc(n.src)} · ${esc(newsAgo(n))} ago</div>
       <h2>${esc(n.title)}</h2><p>${esc(n.text)}</p><div class="why">${newsWhy(n)}</div></article>`).reverse().join('');
   return head + `<div class="stack">${cards}</div>
     <div class="nact"><button onclick="newsAct('skip')" aria-label="Skip">${ico('close', 2.4)}</button><button class="read" onclick="newsOpen()" aria-label="Read the article"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M9 7h8v8"/></svg></button><button class="keep" onclick="newsAct('keep')" aria-label="Save for later"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12v16l-6-4-6 4z"/></svg></button></div>` + savedList;
 }
 function newsTop() { return document.querySelector('.stack .ncard:last-child'); }
-function newsOpen() { const c = newsTop(); if (!c) return; const n = newsData().items.find(x => x.id === c.dataset.id); window.open(n.url, '_blank', 'noopener'); }
+function newsOpen() { const c = newsTop(); if (!c) return; const n = newsData().items.find(x => x.id === c.dataset.id); window.open(newsUrl(n), '_blank', 'noopener'); }
 function newsAct(kind) {
   const c = newsTop(); if (!c) return; const st = newsState(), id = c.dataset.id;
   c.style.transform = `translateX(${kind === 'keep' ? 130 : -130}%) rotate(${kind === 'keep' ? 18 : -18}deg)`; c.style.opacity = '0';
