@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" id="themeColor" content="#F5F6F8">
+<meta name="theme-color" id="themeColor" content="#E2ECFD">
 <script>
 /* Appearance (Settings): 'auto' follows the system, 'light' / 'dark' override it. Applied before the
    first paint so there is no flash; the CSS only looks at data-theme on <html>. */
@@ -15,7 +15,7 @@
     var dark = p === 'dark' || (p !== 'light' && !!(mq && mq.matches));
     document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
     var m = document.getElementById('themeColor');
-    if (m) m.setAttribute('content', dark ? '#0B0D10' : '#F5F6F8');
+    if (m) m.setAttribute('content', dark ? '#101A2B' : '#E2ECFD');
   }
   window.applyTheme = apply;
   apply();
@@ -31,26 +31,28 @@
 <meta name="robots" content="noindex,nofollow">
 <title>My Finances</title>
 <style>
-/* Compact, flat. Semantic tokens (light / dark). Colour carries meaning only: gain/loss, over budget.
-   Type: 12 captions, 13 secondary, 15 text and titles, 17 figures, 22 page title, 28 main figure (inputs 16: iOS zooms below that).
+/* Compact, flat. Semantic tokens (light / dark). Figures and charts: green = going well, amber = too fast, red = loss
+   or over budget. Blue = what you can tap. Each category has its own drawing and colour (CATS).
+   Type: 12 captions, 13 secondary, 15 text and titles, 17 figures, 22 page title, 32 main figure (inputs 16: iOS zooms below that).
    Corners: 14 cards, 8 controls. */
 :root{
-  --bg:#F5F6F8;--card:#FFFFFF;--chip:#EEF0F3;--text:#14171C;--muted:#626873;--line:#E3E6EB;
+  --bg:#F5F6F8;--top:#E2ECFD;--card:#FFFFFF;--chip:#EEF0F3;--text:#14171C;--muted:#626873;--line:#E3E6EB;
   --acc:#2563EB;--on-acc:#FFFFFF;--tint:#EEF3FE;--soft:#BCD0FA;
-  --pos:#15803D;--neg:#C2362B;--neg-bg:#FCE9E7;--warn:#8A5A00;
+  --pos:#15803D;--neg:#C2362B;--neg-bg:#FCE9E7;--warn:#8A5A00;--amb:#A86200;
   --r:14px;--rc:8px;
   --acc-tx:#1D4ED8;--float:0 1px 2px rgba(15,23,42,.04),0 4px 14px rgba(15,23,42,.06);
   --fab-shadow:0 2px 8px rgba(37,99,235,.28);--seg-on:#FFFFFF;
 }
 :root{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark;
-  --bg:#0B0D10;--card:#15181D;--chip:#1E2228;--text:#ECEEF1;--muted:#9AA1AC;--line:#252A31;
+  --bg:#0B0D10;--top:#101A2B;--card:#15181D;--chip:#1E2228;--text:#ECEEF1;--muted:#9AA1AC;--line:#252A31;
   --acc:#6EA0FF;--on-acc:#0B0D10;--tint:rgba(110,160,255,.13);--soft:#3B5A94;
-  --pos:#4CC38A;--neg:#F2766B;--neg-bg:rgba(242,118,107,.12);--warn:#E0B062;
+  --pos:#4CC38A;--neg:#F2766B;--neg-bg:rgba(242,118,107,.12);--warn:#E0B062;--amb:#E0B062;
   --acc-tx:#8DB4FF;--float:0 6px 18px rgba(0,0,0,.4);--nav-bg:#1E2228;
   --fab-shadow:0 4px 12px rgba(0,0,0,.4);--seg-on:#2A2F37}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+html{background:var(--top)}
+html,body{margin:0;color:var(--text);font:15px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
 /* an open sheet holds the page still */
 html:has(#sheet.on){overflow:hidden}
 button{font:inherit;color:inherit;cursor:pointer}
@@ -59,7 +61,10 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 /* strip under the iOS status bar (the header is not fixed) */
 html{scroll-padding-bottom:calc(env(safe-area-inset-bottom) + 84px)}
-body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:var(--bg);z-index:8}
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:var(--top);z-index:8}
+/* a soft blue light behind the header; it stays put while the page scrolls over it. The page itself is --top because
+   iOS paints the status bar with that colour; this layer covers the rest with --bg, also under Safari's bar */
+body::after{content:"";position:fixed;inset:0 0 -160px;background:linear-gradient(var(--top) env(safe-area-inset-top),var(--bg) 260px);z-index:-1;pointer-events:none}
 header{max-width:760px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 2px) 16px 2px}
 header .tools{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 -6px}
 header .ttl{display:flex;align-items:center;gap:8px;min-height:40px;margin:0 0 2px}
@@ -91,7 +96,22 @@ nav button.on{color:var(--acc-tx)}
 .fab svg{width:20px;height:20px}
 .card{background:var(--card);border-radius:var(--r);padding:14px;margin:8px 0}
 .big{font-size:28px;font-weight:700;letter-spacing:-.025em;line-height:1.15;margin:2px 0}
-.big .of{font-size:15px;font-weight:500;letter-spacing:0;color:var(--muted)}
+/* the main figure of a card goes centred, with a small currency sign */
+.hero{text-align:center}
+.hero .big{font-size:32px;line-height:1.12;margin:2px 0 3px}
+.cur{font-size:.6em;font-weight:600;vertical-align:.42em;margin-right:1px;letter-spacing:0}
+.hero .sub{font-size:13px;color:var(--muted);line-height:18px}
+.pill{position:relative;display:inline-flex;align-items:center;gap:3px;border-radius:7px;padding:1px 7px;font-size:13px;font-weight:600;line-height:19px;white-space:nowrap;background:var(--chip);color:var(--muted)}
+.pill.pos{background:color-mix(in srgb,var(--pos) 7%,var(--card));color:var(--pos)}
+.pill.neg{background:color-mix(in srgb,var(--neg) 11%,var(--card));color:var(--neg)}
+.pill svg{width:11px;height:11px;flex:none}
+/* the drawing of a category, an account or who pays */
+.tile{width:34px;height:34px;border-radius:10px;flex:none;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 13%,var(--card));color:var(--c)}
+.tile svg{width:18px;height:18px}
+@media (max-width:359px){.who{display:none}.item.in:has(.who)::before{left:0}}
+.tile.sm{width:28px;height:28px;border-radius:8px}.tile.sm svg{width:15px;height:15px}
+:root[data-theme=dark] .msel{background:var(--chip)}
+:root[data-theme=dark] .tile{background:color-mix(in srgb,var(--c) 26%,var(--card));color:color-mix(in srgb,var(--c) 52%,#fff)}
 .muted{color:var(--muted)}.small{font-size:13px}.tiny{font-size:12px}
 .lbl{font-size:12px;color:var(--muted);font-weight:500}
 .pos{color:var(--pos)}.neg{color:var(--neg)}.warn{color:var(--warn)}
@@ -116,11 +136,13 @@ h2 span,.ct+span{font-size:12px;font-weight:500;color:var(--muted)}
 .item .amt{font-size:15px;line-height:20px}
 .item .right{align-self:flex-start}
 .amt{font-weight:600;white-space:nowrap}
-/* transactions: the day goes once, in the left margin of its first row */
-.item .d{width:30px;flex:none;align-self:flex-start;font-size:12px;color:var(--muted);line-height:16px}
-.item .d b{display:block;font-size:15px;line-height:20px;color:var(--text);font-weight:600}
-.item.same{border-top-color:transparent}
-.item.same::before{content:"";position:absolute;left:40px;right:0;top:-1px;border-top:1px solid var(--line)}
+/* transactions: the day goes once, over its first row */
+.dh{font-size:12px;font-weight:600;color:var(--muted);line-height:16px;padding:8px 0 0;border-top:1px solid var(--line)}
+.dh:first-child{border-top:0}
+.dh+.item{border-top:0}
+.item.in{border-top-color:transparent;min-height:48px;padding:6px 0 7px}
+.item.in::before{content:"";position:absolute;left:44px;right:0;top:-1px;border-top:1px solid var(--line)}
+.dh+.item.in::before{display:none}
 .found{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:var(--muted);margin:0 14px 6px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{position:relative;border:0;background:var(--card);border-radius:var(--rc);padding:0 11px;min-height:30px;font-size:13px;font-weight:500;display:inline-flex;align-items:center;gap:4px}
@@ -159,6 +181,8 @@ a.btn{display:grid;place-items:center;text-decoration:none} .btn[aria-disabled=t
 .item .mini{margin-top:3px;color:var(--acc-tx)}
 .link{background:none;border:0;padding:4px 0;margin:0;font-size:12px;color:var(--muted);font-weight:500;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px;position:relative;text-align:left}
 .link::after{content:"";position:absolute;inset:-8px -4px}
+h2 .link{text-decoration:none;display:inline-flex;align-items:center;gap:4px}h2 .link svg{width:12px;height:12px}
+.item .pill{font-size:12px;line-height:17px;padding:0 6px;pointer-events:none}   /* the tap goes to the row */
 /* display:none while closed: iOS tints the status bar from fixed layers at the top, even invisible ones */
 #veil{position:fixed;inset:0;background:rgba(14,26,46,.4);z-index:20;opacity:0;pointer-events:none;transition:opacity .2s;display:none;touch-action:none}
 #veil.show{display:block}
@@ -236,9 +260,9 @@ a.btn{display:grid;place-items:center;text-decoration:none} .btn[aria-disabled=t
 /* new from the bank: the rows of Transactions in a sheet, with the category as the label to tap */
 #sheet:has(.rv){max-height:85dvh}
 .rv{margin:0;padding:0;background:none;border-radius:0}
-.rv .item{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:2px 10px}
+.rv .item{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:2px 10px}
 .rv .grow,.rv .right{display:contents}
-.rv .d{grid-row:1/3}
+.rv .tile{grid-row:1/3}
 .rv .item .s{line-height:20px;height:20px;overflow:hidden;grid-area:2/2/3/4}
 .rv .item .right .s{grid-column:3}
 .rv .item:has(.right .s) .grow .s{grid-column-end:3}
@@ -246,41 +270,43 @@ a.btn{display:grid;place-items:center;text-decoration:none} .btn[aria-disabled=t
 .rv .amt{align-self:start}
 .rv .open[aria-expanded=true]{white-space:normal}
 .cl{background:var(--chip);color:var(--acc-tx);border-radius:6px;padding:0 7px;margin-right:7px;font-weight:600} .cl.ask{background:var(--acc);color:var(--on-acc)}
-.rvp{display:grid;gap:8px;padding:2px 0 14px 40px;scroll-margin:48px 0 96px}
+.rvp{display:grid;gap:8px;padding:2px 0 14px 44px;scroll-margin:48px 0 96px}
 .rvp .chip{padding:0 10px} .rvp .chip:not(.on){background:var(--chip)} .rvp .quiet:not(.on){background:none;color:var(--muted);box-shadow:inset 0 0 0 1px var(--line)}
 .rvp .quiet.on{background:var(--tint);color:var(--acc-tx)}
 .newb{display:flex;align-items:center;justify-content:space-between;width:100%;border:0;text-align:left;font-weight:600;font-size:15px;color:var(--acc-tx)}
 /* charts (Portfolio and budget) */
 .chart{display:block;overflow:visible;margin-top:10px}
 .chart text{font-family:inherit;font-size:12px;font-weight:500;font-variant-numeric:tabular-nums}
-/* today · chosen range · all time */
-.ret{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px;margin-top:8px;font-size:12px;font-weight:500;color:var(--muted)}
-.ret b{display:block;font-size:15px;font-weight:600;line-height:20px;white-space:nowrap}
-.ret i{display:block;font-style:normal;font-size:13px;line-height:17px}
-.ranges{display:flex;gap:2px;background:var(--chip);border-radius:var(--rc);padding:2px;margin-top:10px}
-.ranges button{position:relative;flex:1;border:0;background:none;height:28px;border-radius:6px;font-size:12px;font-weight:600;color:var(--muted)}
+/* the day and the chosen range */
+.ret{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 22px;margin-top:6px;font-size:12px;font-weight:500;color:var(--muted)}
+.ret>div{display:grid;gap:3px;justify-items:center}
+.ranges{display:flex;gap:2px;margin-top:8px}
+.ranges button{position:relative;flex:1;border:0;background:none;height:28px;border-radius:var(--rc);font-size:12px;font-weight:600;color:var(--muted)}
 .ranges button::after{content:"";position:absolute;inset:-6px 0}
-.ranges button.on{background:var(--seg-on);color:var(--text);box-shadow:0 1px 2px rgba(14,26,46,.12)}
+.ranges button.on{background:var(--chip);color:var(--text)}
 .ranges button:disabled{opacity:.35;cursor:not-allowed}
 .legend{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:12px;color:var(--muted);margin-top:4px;font-weight:500;align-items:center}
-.legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
-.legend .ln{width:14px;height:0;border-top:2px solid var(--acc);border-radius:0;vertical-align:3px}
-.legend .ln.dash{border-top:1.5px dashed var(--muted)}
-.legend .end{margin-left:auto}
-.sq{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
+.legend .ln{display:inline-block;width:14px;border-top:1.5px dashed var(--muted);vertical-align:3px;margin-right:5px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,5.5em),1fr));padding:10px 0}
 .kpis>*{padding:2px 12px;min-width:0;border:0;background:none;text-align:left;font:inherit;color:inherit}
 .kpis>*:first-child{padding-left:14px}
 .kpis>*+*{border-left:1px solid var(--line)}
 .kpis b{display:block;font-size:17px;font-weight:600;letter-spacing:-.01em;margin-top:1px;white-space:nowrap}
 @media (max-width:359px){.kpis b{font-size:15px}.kpis>*{padding-left:8px;padding-right:4px}}
-.sym{width:44px;font-size:12px;font-weight:600;color:var(--muted);flex:none}
-/* last six months: income and expenses, what was left under each */
+.sym{width:46px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--chip);font-size:11px;font-weight:700;letter-spacing:-.01em;color:var(--muted);flex:none}
+/* income and expenses of the month, each with its change */
+.io{display:grid;grid-template-columns:1fr 1fr;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.io>*+*{border-left:1px solid var(--line)}
+.io b{display:inline-block;font-size:17px;font-weight:600;margin-right:6px;white-space:nowrap}
+.io .pill{font-size:12px;padding:0 6px;vertical-align:1px}
+/* last six months: what was left in each, up in green or down in red */
 .mb{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;margin-top:10px}
 .mb button{position:relative;border:0;background:none;padding:0;font-size:12px;line-height:17px;color:var(--muted);text-align:center;font-weight:500}
-.mb .p{height:72px;display:flex;gap:2px;align-items:flex-end;justify-content:center;border-bottom:1px solid var(--line);margin-bottom:4px}
-.mb .p i{width:12px;border-radius:2px 2px 0 0;background:var(--muted)}
-.mb .p i.in{background:var(--acc)}
+.mb .p{position:relative;display:block;height:76px;margin-bottom:5px}
+.mb .p::before{content:"";position:absolute;left:0;right:0;top:var(--z);border-top:1px solid var(--line)}
+.mb .p i{position:absolute;left:50%;width:26px;margin-left:-13px;min-height:2px;border-radius:5px;background:var(--pos);opacity:.42}
+.mb .p i.dn{background:var(--neg)}
+.mb .on .p i{opacity:1}
 .mb .n{display:block}
 .mb .on .n{color:var(--text);font-weight:700}
 /* allocation: now (bar) against its target (tick) */
@@ -290,21 +316,18 @@ a.btn{display:grid;place-items:center;text-decoration:none} .btn[aria-disabled=t
 .drift b{text-align:right;font-weight:600}
 .drift span:last-child{text-align:right;color:var(--muted)}
 /* net worth */
-.nwbar{display:flex;height:6px;border-radius:3px;overflow:hidden;gap:2px;margin:10px 0 4px}
+.nwbar{display:flex;height:8px;border-radius:4px;overflow:hidden;gap:2px;margin:12px 0 6px}
 .nwbar i{display:block;height:100%}
-.gh{display:flex;align-items:center;gap:8px;width:100%;min-height:40px;font:inherit;font-size:15px;color:var(--text);background:none;border:0;border-top:1px solid var(--line);padding:0;text-align:left}
+.gh{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;font:inherit;font-size:15px;color:var(--text);background:none;border:0;border-top:1px solid var(--line);padding:0;text-align:left}
 .gh:first-child{border-top:0}
-.gh i{width:8px;height:8px;border-radius:2px;flex:none}
 .gh .chev{color:var(--muted);transition:transform .15s;display:inline-flex;flex:none;width:12px}
 .gh .chev svg{width:12px;height:12px}
 .gh[aria-expanded=true] .chev{transform:rotate(90deg)}
 .gh .s,.nwr .s{font-size:12px;color:var(--muted);margin-left:4px}
-.nwr{display:flex;align-items:baseline;gap:8px;font-size:13px;padding:0 0 8px 36px}
+.nwr{display:flex;align-items:baseline;gap:8px;font-size:13px;padding:0 22px 8px 38px}
 .nwr .amt{font-weight:500}
-.cat{display:flex;align-items:center;gap:10px;width:100%;min-height:36px;border:0;background:none;padding:0;text-align:left;font-size:13px}
-.cat>span{width:46%}
-.cat .bar{flex:1}.cat b{min-width:52px;text-align:right}
-.bud .st{font-size:13px;margin-top:4px}
+.cat{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;border:0;background:none;padding:0;text-align:left;font-size:15px}
+.cat .pc{font-size:13px;color:var(--muted)}.cat b{min-width:62px;text-align:right}
 .bud .foot{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0 12px;margin-top:4px}
 /* pressed and hover */
 button:not(:disabled):active,.item:has(.open:active){opacity:.6}
@@ -577,7 +600,7 @@ function put(tab, row, opts = {}) {
 function persist() { save(LS.db, DB); save(LS.dirty, DIRTY); updateSyncBadge(); }
 const dirtyCount = () => Object.values(DIRTY).reduce((s, o) => s + Object.keys(o).length, 0);
 
-const APP_VERSION = '2026.12.23-5';   // súbela junto con la caché de sw.js en cada versión
+const APP_VERSION = '2026.12.24-1';   // súbela junto con la caché de sw.js en cada versión
 /* ------------------------------------------------------------------ sincronización */
 let syncing = false, again = false, syncTimer = null;   // again: asked for while another one was running
 function scheduleSync(ms = 2500) { clearTimeout(syncTimer); syncTimer = setTimeout(() => syncNow(false), ms); }
@@ -875,6 +898,52 @@ const svgOf = (d, w = 2) => `<svg viewBox="0 0 24 24" fill="none" stroke="curren
 const ico = (k, w) => svgOf(IC[k], w);
 /** Selector de mes compacto (va en la cabecera, a la derecha del título). */
 const monthSel = m => `<div class="msel" role="group" aria-label="Month: ${monthLabel(m)}"><button onclick="shiftMonth(-1)" aria-label="Previous month">${ico('left')}</button><b>${monthShort(m)}</b><button onclick="shiftMonth(1)" aria-label="Next month">${ico('right')}</button></div>`;
+/* Categories, accounts and who pays: one drawing and one colour each. Drawn here, so no shop name leaves the device. */
+const GL = {
+  cart: '<path d="M3 4.5h2.2l2.1 10.3a1.5 1.5 0 0 0 1.5 1.2h7.8a1.5 1.5 0 0 0 1.5-1.2L19.7 8H6"/><path d="M9.5 19.8h.01M16.5 19.8h.01" stroke-width="2.6"/>',
+  fork: '<path d="M7.5 3v18M4.8 3v4.8a2.7 2.7 0 0 0 5.4 0V3"/><path d="M17.5 21V3c-2.4 1-3.7 3.6-3.7 6.8 0 2.1 1.3 3.7 3.7 3.7"/>',
+  bag: '<path d="M5.6 8h12.8l1.1 12.5h-15z"/><path d="M9 11V7a3 3 0 0 1 6 0v4"/>',
+  shirt: '<path d="M8.7 4L3 7l1.8 4L7 10v10h10V10l2.2 1L21 7l-5.7-3a3.4 3.4 0 0 1-6.6 0z"/>',
+  ticket: '<path d="M3.5 6.5h17v3.6a1.9 1.9 0 0 0 0 3.8v3.6h-17v-3.6a1.9 1.9 0 0 0 0-3.8z"/><path d="M14 10v4"/>',
+  car: '<path d="M4 17v-4.5L6.2 7h11.6L20 12.5V17z"/><path d="M4 12.5h16M6.5 17v2M17.5 17v2"/>',
+  gym: '<path d="M7.5 6.5v11M16.5 6.5v11M4 9.5v5M20 9.5v5M7.5 12h9"/>',
+  heart: '<path d="M12 20C7 16.4 4 13.1 4 9.4A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 8 2.2c0 3.7-3 7-8 10.6z"/>',
+  phone: '<rect x="7" y="3" width="10" height="18" rx="2.2"/><path d="M11 17.8h2"/>',
+  home: '<path d="M4 11l8-7 8 7v9h-5.4v-5.6H9.4V20H4z"/>',
+  plane: '<path d="M10.2 13.8L3.4 11l1.7-1.7 6.9.7 4.5-4.5c1.1-1.1 2.8-1.6 3.5-.9s.2 2.4-.9 3.5l-4.5 4.5.7 6.9-1.7 1.7z"/>',
+  gift: '<path d="M4.5 12v8.5h15V12M3 8h18v4H3zM12 8v12.5"/><path d="M12 8C8.500 8 7.200 6.800 7.200 5.400S8.800 3 10 3.900 12 8 12 8s.8-3.200 2-4.100 2.800.1 2.800 1.500S15.500 8 12 8z"/>',
+  work: '<rect x="3.500" y="7.500" width="17" height="12.500" rx="2"/><path d="M9 7.500V5.700C9 4.800 9.700 4 10.600 4h2.800c.9 0 1.600.8 1.600 1.700v1.800M3.500 13h17"/>',
+  percent: '<path d="M18 6L6 18"/><circle cx="7.500" cy="7.500" r="2.200"/><circle cx="16.500" cy="16.500" r="2.200"/>',
+  dots: '<path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="3"/>',
+  note: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.600"/>',
+  back: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10.500a5.500 5.500 0 0 1 0 11H11"/>',
+  person: '<circle cx="12" cy="8" r="3.800"/><path d="M4.800 20.200c.8-3.600 3.600-5.500 7.200-5.500s6.400 1.900 7.200 5.500"/>',
+  send: '<path d="M20.500 3.500L10 14M20.500 3.500L14 20.500 10 14 3.500 10z"/>',
+  up: '<path d="M3.500 17l5.500-5.500 4 3L20 7M15 6.500h5.300v5.300"/>',
+  card: '<rect x="3" y="5.500" width="18" height="13" rx="2.200"/><path d="M3 10h18"/>',
+  coins: '<ellipse cx="12" cy="6.500" rx="7" ry="3"/><path d="M5 6.500V12c0 1.700 3.100 3 7 3s7-1.300 7-3V6.500M5 12v5.500c0 1.700 3.100 3 7 3s7-1.300 7-3V12"/>',
+  key: '<circle cx="8" cy="15.500" r="4"/><path d="M11 12.500l8.500-8.500M16 7.500l3 3"/>',
+  swap: '<path d="M4 8.500h14M14.500 5L18 8.500 14.500 12M20 15.500H6M9.500 12L6 15.500 9.500 19"/>',
+  sun: '<path d="M3 18.500h18M6.500 15a5.500 5.500 0 0 1 11 0M12 5v1.800M4.600 8.800l1.300 1.300M19.400 8.800l-1.300 1.300"/>',
+  tag: '<path d="M4 4h8l8.500 8.500-8 8L4 12z"/><path d="M8.300 8.300h.01" stroke-width="2.800"/>',
+  ask: '<path d="M9 9.200a3 3 0 1 1 4.500 2.600c-1 .6-1.500 1.100-1.500 2.400"/><path d="M12 18h.01" stroke-width="2.600"/>',
+};
+const GREY = '#64748B', CATS = new Map(Object.entries({
+  'Groceries': ['cart', '#1C9157'], 'Restaurants & bars': ['fork', '#D9661F'], 'Shopping & home': ['bag', '#D0457F'], 'Clothing': ['shirt', '#4F5BD5'],
+  'Leisure': ['ticket', '#A34BC9'], 'Transportation': ['car', '#B07A12'], 'Running & sports': ['gym', '#5E8A1C'], 'Health': ['heart', '#D14A5B'],
+  'Subscriptions & phone': ['phone', '#0B8FB3'], 'Rent': ['home', '#7A56DB'], 'Travel': ['plane', '#2B7BE4'], 'Gifts & donations': ['gift', '#C2489E'],
+  'Work (reimbursable?)': ['work', GREY], 'Fees': ['percent', '#8A6D5B'], 'Other': ['dots', GREY], 'Sent to people': ['send', '#0F9088'],
+  'Salary': ['note', '#1C9157'], 'MIT reimbursement': ['back', '#2B7BE4'], 'Paybacks from friends': ['person', '#0F9088'], 'Interest & dividends': ['up', '#1C9157'], 'Other income': ['note', '#1C9157'],
+  'Card payment': ['card', GREY], 'Savings': ['coins', '#0F9088'], 'Investment': ['up', '#2B7BE4'], 'Security deposit': ['key', '#B07A12'], 'Between accounts': ['swap', GREY],
+}));
+const catLook = c => CATS.get(c) || (c ? ['tag', GREY] : ['ask', GREY]);
+const tile = ([g, c], k = '') => `<span class="tile ${k}" style="--c:${c}" aria-hidden="true">${svgOf(GL[g])}</span>`;
+/** The drawing of a transaction: its category's; without one, what kind of movement it is. */
+const movTile = x => tile(x.category ? catLook(catLabel(x.category)) : x.type === 'transfer' ? catLook(aPersona(x) ? 'Sent to people' : 'Between accounts') : catLook(''));
+/** Main figure of a card: the currency sign goes small (a screen reader gets it whole). */
+const big$ = (v, d = 0) => { const s = fmt$(v, d); return `<span class="vh">${s}</span><span aria-hidden="true">${s.replace('$', '<span class="cur">$</span>')}</span>`; };
+/** A change with its arrow, on green or red. */
+const pill = (v, txt, good = v) => `<span class="pill ${good > 0 ? 'pos' : good < 0 ? 'neg' : ''}">${v ? svgOf(v > 0 ? '<path d="M7 17L17 7M9 7h8v8"/>' : '<path d="M7 7l10 10M17 9v8H9"/>', 3) + `<span class="vh">${v > 0 ? 'up' : 'down'} </span>` : ''}${txt}</span>`;
 const NAV = [
   ['portfolio', 'Portfolio', '<path d="M3 17l6-6 4 3 7-8"/>'],
   ['transactions', 'Transactions', '<path d="M4 7h12M4 12h16M4 17h10"/>'],
@@ -934,13 +1003,6 @@ addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => {
   if (innerWidth !== lastW) { lastW = innerWidth; if (UI.tab === 'portfolio' || UI.tab === 'summary') render(); } }, 200); });
 /** Ancho útil dentro de una tarjeta (main − márgenes − relleno de la tarjeta). */
 function chartW() { const m = document.getElementById('main'); return Math.max(140, Math.round((m && m.clientWidth ? m.clientWidth : innerWidth) - 60)); }
-/** Marcas "redondas" para el eje: devuelve [lo, hi, paso]. */
-function niceScale(min, max, n = 2) {
-  if (max - min < 1e-9) { const d = Math.abs(max) * 0.05 || 1; min -= d; max += d; }
-  const raw = (max - min) / n, p = Math.pow(10, Math.floor(Math.log10(raw)));
-  const step = [1, 2, 2.5, 5, 10].map(k => k * p).find(k => k >= raw);
-  return [Math.floor(min / step) * step, Math.ceil(max / step) * step, step];
-}
 /** $16.4k, $1.25M, $250 (para ejes). */
 function fmtK(v, step) {
   const a = Math.abs(v), s = v < 0 ? '−$' : '$';
@@ -949,7 +1011,6 @@ function fmtK(v, step) {
   if (a >= 1e3) return s + (a / 1e3).toFixed(dec(1e3)) + 'k';
   return s + Math.round(a);
 }
-const dash = (x, y1, y2) => `<path d="M${x.toFixed(1)} ${y1.toFixed(1)}V${y2.toFixed(1)}" stroke="var(--muted)" stroke-width="1" stroke-dasharray="2 3" opacity=".6"/>`;
 const endDot = (x, y, c = 'var(--acc)') => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="${c}" stroke="var(--card)" stroke-width="1.5"/>`;
 
 /* ------------------------------------------------------------------ NEWS
@@ -1295,8 +1356,8 @@ function bindSwipe() {
 }
 
 /* ------------------------------------------------------------------ PATRIMONIO (saldos que sube el bot) */
-const NW_KINDS = [['cash', 'Cash', '#8FA3BF'], ['savings', 'Savings', 'var(--soft)'], ['investment', 'Investments', 'var(--acc)'],
-  ['retirement', 'Retirement', 'var(--muted)'], ['other', 'Other', 'color-mix(in srgb,var(--muted) 45%,var(--card))'], ['credit', 'Cards', ''], ['loan', 'Loans', '']];
+const NW_KINDS = [['cash', 'Cash', '#2FA36B', 'note'], ['savings', 'Savings', '#0F9088', 'coins'], ['investment', 'Investments', '#2B7BE4', 'up'],
+  ['retirement', 'Retirement', '#7A56DB', 'sun'], ['other', 'Other', '#8A94A3', 'dots'], ['credit', 'Cards', GREY, 'card'], ['loan', 'Loans', GREY, 'percent']];
 /** Short names and what each account is for (ids from the bot). */
 const NW_NAMES = { wise_us_usd_account_5736: 'Wise USD', wise_us_eur_account_9150: 'Wise EUR', revolut_eur_beca: 'Revolut EUR',
   banco_santander_eur: 'Santander EUR', chase_card_0143: 'Chase card 0143' };
@@ -1314,23 +1375,23 @@ function netWorthCard(fidelityLive) {
     name: NW_NAMES[a.id] || a.name, note: NW_NOTES[a.id] || '', foreign: !!a.currency && a.currency !== 'USD' && a.balance_usd == null }));
   const usd = A.filter(a => !a.foreign), val = a => a.v;
   const net = sumOf(usd, val), assets = sumOf(usd.filter(a => a.v > 0), val), debt = -sumOf(usd.filter(a => a.v < 0), val);
-  const groups = NW_KINDS.map(([k, label, col]) => ({ k, label, col, rows: A.filter(a => a.k === k && Math.round(Math.abs(a.v)) > 0).sort((x, y) => Math.abs(y.v) - Math.abs(x.v)) }))
+  const groups = NW_KINDS.map(([k, label, col, g]) => ({ k, label, col, g, rows: A.filter(a => a.k === k && Math.round(Math.abs(a.v)) > 0).sort((x, y) => Math.abs(y.v) - Math.abs(x.v)) }))
     .filter(g => g.rows.length).map(g => ({ ...g, sum: sumOf(g.rows.filter(a => !a.foreign), val) }));
   // accounts in another currency that came without a rate can't be added up: say how much is left out
   const miss = {}; A.filter(a => a.foreign && num(a.balance)).forEach(a => { miss[a.currency] = (miss[a.currency] || 0) + num(a.balance); });
   const info = a => [a.note, a.currency === 'EUR' && !a.foreign ? `€${int(a.balance)}` : '',
     a.updated && Date.now() - new Date(a.updated + 'T12:00') > 7 * 864e5 ? `as of ${fmtMD(a.updated)}` : ''].filter(Boolean).map(esc).join(' · ');
   const fig = (a, v = a.v) => a.foreign ? `${esc(a.currency)} ${int(a.balance)}` : fmt$(v);
-  const open = UI.nwOpen || [], sq = g => `<i style="background:${g.col || 'transparent'}"></i>`;
+  const open = UI.nwOpen || [], sq = g => tile([g.g, g.col], 'sm');
   return `<div class="card">
-    <div class="row"><div class="grow"><div class="lbl">Net worth</div><div style="font-size:22px;font-weight:700">${fmt$(net)}</div></div>
-      <div class="tiny muted right">${fmt$(assets)} assets${debt ? `<br>${fmt$(debt)} debt` : ''}</div></div>
+    <div class="hero"><div class="lbl">Net worth</div><div class="big">${big$(net)}</div>
+      ${debt ? `<div class="sub">${fmt$(assets)} you have · ${fmt$(debt)} you owe</div>` : ''}</div>
     ${Object.keys(miss).length ? `<div class="tiny warn">Not included, no exchange rate: ${Object.entries(miss).map(([c, v]) => `${esc(c)} ${int(v)}`).join(', ')}</div>` : ''}
     <div class="nwbar" aria-hidden="true">${groups.filter(g => g.sum > 0).map(g => `<i style="flex:${g.sum};background:${g.col}"></i>`).join('')}</div>
     <div>${groups.map(g => {
       const o = open.includes(g.k), one = g.rows.length === 1 && g.rows[0];
-      if (one) return `<div class="gh"><span class="chev"></span>${sq(g)}<span class="grow ell">${esc(g.label)}<span class="s">${[esc(one.name), info(one)].filter(Boolean).join(' · ')}</span></span><b class="amt ${one.v < 0 ? 'neg' : ''}">${fig(one)}</b></div>`;
-      return `<button class="gh" aria-expanded="${o}" onclick="nwToggle('${g.k}')"><span class="chev">${ico('right', 2.4)}</span>${sq(g)}<span class="grow">${esc(g.label)}</span><b class="amt ${g.sum < 0 ? 'neg' : ''}">${fmt$(g.sum)}</b></button>`
+      if (one) return `<div class="gh">${sq(g)}<span class="grow ell">${esc(g.label)}<span class="s">${[esc(one.name), info(one)].filter(Boolean).join(' · ')}</span></span><b class="amt ${one.v < 0 ? 'neg' : ''}">${fig(one)}</b><span class="chev"></span></div>`;
+      return `<button class="gh" aria-expanded="${o}" onclick="nwToggle('${g.k}')">${sq(g)}<span class="grow">${esc(g.label)}</span><b class="amt ${g.sum < 0 ? 'neg' : ''}">${fmt$(g.sum)}</b><span class="chev">${ico('right', 2.4)}</span></button>`
         + (o ? g.rows.map(a => `<div class="nwr"><span class="grow ell">${esc(a.name)}<span class="s">${info(a)}</span></span><span class="amt ${a.v < 0 ? 'neg' : ''}">${fig(a)}</span></div>`).join('') : '');
     }).join('')}</div>
     ${d.as_of && Date.now() - new Date(d.as_of) > 864e5 ? `<div class="tiny muted" style="margin-top:6px">Balances from ${fmtMD(dayOf(d.as_of))}</div>` : ''}
@@ -1343,12 +1404,12 @@ function viewCartera() {
   const P = live('positions').filter(p => p.quantity === '' || p.quantity == null || num(p.quantity) !== 0);   // 0 shares = sold
   if (!P.length) return connected() ? `<div class="card empty">No positions yet. Tap + to add one.</div>`
     : `<div class="card empty">Your data lives in your Google Sheet.<br>Connect it to see it here.<br><button class="btn" onclick="openSettings()">Connect Google Sheet</button></div>`;
-  let value = 0, prev = 0, coste = 0, lastT = 0; const srcs = new Set();
+  let value = 0, prev = 0, coste = 0, lastT = 0;
   const rows = P.map(p => {
     const q = priceOf(p), n = num(p.quantity), c = num(p.cost), sym = String(p.symbol || '');
     const val = q ? q.c * n : c, pv = q ? q.pc * n : c;   // no price yet: counted at what it cost
     value += val; prev += pv; coste += c || val;
-    if (q && q.src !== 'cash') { lastT = Math.max(lastT, q.at); srcs.add(q.src); }
+    if (q && q.src !== 'cash') lastT = Math.max(lastT, q.at);
     return { p, q, n, sym, val, dayPct: pv ? (val / pv - 1) * 100 : 0, gain: q && c ? val - c : null };
   }).sort((a, b) => b.val - a.val);
   const day = value - prev, isToday = !lastT || dayOf(lastT) === today(), dayName = isToday ? 'Today' : fmtMD(dayOf(lastT));
@@ -1364,33 +1425,29 @@ function viewCartera() {
   const S = valueSeries(value), hc = heroChart(S);
   // all time: same definition as "All" on the chart (value − money deposited); without deposit history, against the cost
   const allR = S.length ? rangeReturn(S, true) : null, byDep = !!(allR && allR.pct != null);
-  const cell = (l, v, p, d) => `<div>${l}<b class="${cls(v)}">${fmtS(v)}</b>${p == null ? '' : `<i class="${cls(p, d)}">${pct(p, d)}</i>`}</div>`;
-  const strip = [cell(dayName, day, prev ? (value / prev - 1) * 100 : 0, 2),
-    hc.sel && !(hc.sel.all && byDep) ? cell(hc.sel.l + (hc.rr.pct == null ? ', deposits included' : ''), hc.rr.gain, hc.rr.pct, 1) : '',
-    byDep ? cell('All time', allR.gain, allR.pct, 1) : cell('On cost', value - coste, coste ? (value / coste - 1) * 100 : null, 1)].join('');
+  const cell = (l, v, p, d) => `<div>${l}${pill(rnd(v, 0), abs$(rnd(v, 0), 0) + (p == null ? '' : ` · ${pct(p, d).replace(/^[+−]/, '')}`))}</div>`;
+  const strip = cell(dayName, day, prev ? (value / prev - 1) * 100 : 0, 2)   // the day, and the range chosen under the chart (All = all time)
+    + (hc.sel && !hc.sel.all ? cell(hc.sel.l + (hc.rr.pct == null ? ', deposits included' : ''), hc.rr.gain, hc.rr.pct, 1)
+      : byDep ? cell('All time', allR.gain, allR.pct, 1) : cell('On cost', value - coste, coste ? (value / coste - 1) * 100 : null, 1));
   return `
   <div class="card">
-    <div class="lbl">Portfolio value</div>
-    <div class="big">${fmt$(value)}</div>
-    <div class="ret">${strip}</div>
+    <div class="hero"><div class="lbl">Portfolio value</div>
+    <div class="big">${big$(value)}</div>
+    <div class="ret">${strip}</div></div>
     ${hc.body}
-    <div class="row tiny muted" style="margin-top:10px">
-      <span class="grow">${lastT ? `Prices ${isToday ? '' : fmtMD(dayOf(lastT)) + ', '}${hhmm(lastT)} · ${[...srcs].join(' + ')}` : ''}</span>
-      <button class="mini" onclick="CFG.finnhub?refreshQuotes(true):syncNow(true)" aria-label="Refresh prices">${ico('refresh')}Refresh</button>
-    </div>
   </div>
   ${netWorthCard(value)}
   ${bk.length ? `<div class="card"><div class="row" style="margin-bottom:4px"><span class="grow ct">Allocation</span><span>now · target</span></div>
     ${bk.map(b => `<div class="drift"><span class="ell">${esc(b.name)}</span><span class="bar" aria-hidden="true"><i style="width:${b.pct / top * 100}%"></i>${b.target ? `<u style="left:${b.target / top * 100}%"></u>` : ''}</span><b class="${b.off ? 'warn' : ''}">${b.pct.toFixed(0)}%</b><span>${b.target ? `${b.target}%` : '—'}</span></div>`).join('')}
     ${bk.some(b => b.off) ? `<div class="hint">Amber: drifted more than ${Math.round(band * 100)}% from its target</div>` : ''}</div>` : ''}
-  <h2>Positions<span>value · ${isToday ? 'today' : dayName}</span></h2>
+  <h2><div>Positions <span>change ${isToday ? 'today' : dayName}</span></div><button class="link" onclick="CFG.finnhub?refreshQuotes(true):syncNow(true)">${lastT ? `<span class="vh">Refresh. </span>Prices ${isToday ? '' : fmtMD(dayOf(lastT)) + ', '}${hhmm(lastT)}` : 'Refresh'} ${ico('refresh', 2.4)}</button></h2>
   <div class="list">${rows.map(r => `
     <div class="item">
       <div class="sym">${esc(r.sym.slice(0, 5))}</div>
       <div class="grow"><button class="open ell" onclick="editPos(${js(r.p.id)})">${esc(r.p.name || r.sym)}</button>
         <div class="s">${r.n.toLocaleString('en-US', { maximumFractionDigits: 3 })} × ${r.q ? fmt$(r.q.c, 2) : 'no price yet, at cost'}${r.gain != null && r.q.src !== 'cash' ? ` · <span class="${cls(r.gain)}">${fmtS(r.gain)}</span> total` : ''}</div></div>
       <div class="right"><div class="amt">${fmt$(r.val)}</div>
-        <div class="s">${!r.q ? '' : r.q.src === 'cash' ? 'cash' : `<span class="${cls(r.dayPct, 2)}">${pct(r.dayPct, 2)}</span>`}</div></div>
+        <div class="s">${!r.q ? '' : r.q.src === 'cash' ? 'cash' : pill(rnd(r.dayPct, 2), pct(r.dayPct, 2).replace(/^[+−]/, ''))}</div></div>
     </div>`).join('')}</div>`;
 }
 /* History: the bot writes one row per market day (id 'h:YYYY-MM-DD') and, for older dates, one per
@@ -1450,24 +1507,21 @@ function rangeReturn(P, all) {
   return { gain: g, pct: den > 0 ? g / den * 100 : null };
 }
 let HERO = null;   // what the scrubber needs from the last drawn portfolio chart
-/** Portfolio chart: value (line), money deposited (dashed), the gain between the two (tint), scale on the right. */
+/** Portfolio chart: value (line), money deposited (dashed), in the colour of its gain. */
 function heroChart(S) {
   if (S.length < 2) return { body: `<div class="hint">No history yet: the chart fills in with the monthly statements.</div>` };
   const R = RANGES.map(([k, l, mo]) => ({ k, l, all: !mo, ...histRange(S, mo) }));
   const sel = R.find(r => r.k === UI.range && r.ok) || R.find(r => r.k === '1Y' && r.ok && !UI.range) || R.at(-1);
   const P = sel.pts, n = P.length, isLive = !!P[n - 1].live;
   const xs = P.map(h => h.value), ap = P.map(h => h.contributed), hasAp = ap.every(v => v > 0);
-  const W = chartW(), padR = 44, pw = W - padR, top = 8, plotH = 120, bot = top + plotH;
-  const [lo, hi, step] = niceScale(Math.min(...xs, ...(hasAp ? ap : [])), Math.max(...xs, ...(hasAp ? ap : [])));
+  const W = chartW(), pw = W - 5, top = 6, plotH = 116, bot = top + plotH;   // no scale at the side: touch the line to read any day
+  // the money deposited goes with it only while it leaves the value line enough height to be read
+  const vr = Math.max(...xs) - Math.min(...xs), showAp = hasAp && vr >= .35 * (Math.max(...xs, ...ap) - Math.min(...xs, ...ap)), all = showAp ? [...xs, ...ap] : xs;
+  const lo = Math.min(...all), hi = Math.max(...all), put$ = hasAp ? ap[n - 1] - ap[0] : 0;
   // x by date (month-ends are evenly spaced; the live point sits where today is)
   const t0 = Date.parse(P[0].date), t1 = Date.parse(P[n - 1].date);
   const X = i => (t1 > t0 ? (Date.parse(P[i].date) - t0) / (t1 - t0) : i / (n - 1)) * pw, Y = v => bot - (v - lo) / ((hi - lo) || 1) * plotH;
   const pt = (v, i) => `${X(i).toFixed(1)} ${Y(v).toFixed(1)}`, line = a => 'M' + a.map(pt).join(' L');
-  let grid = '';
-  for (let v = lo; v <= hi + step / 2; v += step) {
-    const y = Y(v);
-    grid += `<path d="M0 ${y.toFixed(1)}H${pw}" stroke="var(--line)" stroke-width="1"/><text x="${W}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="var(--muted)">${fmtK(v, step)}</text>`;
-  }
   // short ranges label days, long ones months; the middle label sits at the middle date
   const fx = t1 - t0 < 120 * 864e5 ? fmtMD : monthShort;
   const tm = (t0 + t1) / 2, mid = P.reduce((b, h, i) => Math.abs(Date.parse(h.date) - tm) < Math.abs(Date.parse(P[b].date) - tm) ? i : b, 0);
@@ -1475,19 +1529,20 @@ function heroChart(S) {
   const xl = `<text x="0" y="${ly}" fill="var(--muted)">${fx(P[0].date)}</text>`
     + (n >= 3 && X(mid) > 90 && pw - X(mid) > 90 ? `<text x="${X(mid).toFixed(1)}" y="${ly}" text-anchor="middle" fill="var(--muted)">${fx(P[mid].date)}</text>` : '')
     + `<text x="${pw}" y="${ly}" text-anchor="end" fill="var(--muted)">${endL}</text>`;
-  const rr = rangeReturn(P, sel.all);
+  const rr = rangeReturn(P, sel.all), col = rnd(rr.gain, 0) < 0 ? 'var(--neg)' : 'var(--pos)';   // the same colour as its figure
   const label = `Portfolio value, ${sel.l.toLowerCase()}: from ${fmt$(xs[0])} in ${monthShort(P[0].date)} to ${fmt$(xs[n - 1])} ${isLive ? 'today' : 'in ' + monthShort(P[n - 1].date)}${hasAp ? `; deposited ${fmt$(ap[n - 1])}` : ''}`;
   HERO = { P, xs: P.map((h, i) => X(i)), ys: xs.map(Y), top, bot, hasAp };
   const svg = `<svg class="chart" id="hero" width="${W}" height="${bot + 20}" viewBox="0 0 ${W} ${bot + 20}" role="img" aria-label="${esc(label)}" style="touch-action:pan-y"
       onpointerdown="scrub(event)" onpointermove="scrub(event)" onpointerleave="if(event.pointerType==='mouse')scrub(null)" onpointercancel="scrub(null)">
-    ${grid}
-    ${hasAp ? `<path d="${line(xs)} L${ap.map(pt).reverse().join(' L')} Z" fill="var(--acc)" opacity=".14"/><path d="${line(ap)}" fill="none" stroke="var(--muted)" stroke-width="1.25" stroke-dasharray="3 3"/>` : ''}
-    <path d="${line(xs)}" fill="none" stroke="var(--acc)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-    ${endDot(X(n - 1), Y(xs[n - 1]))}${xl}
-    <g id="scrubG" style="display:none" pointer-events="none"><path d="" stroke="var(--text)" stroke-width="1" opacity=".35"/><circle r="4" fill="var(--acc)" stroke="var(--card)" stroke-width="1.5"/></g>
+    <defs><linearGradient id="hg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".22"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>
+    <path d="${line(xs)} L${X(n - 1).toFixed(1)} ${bot} L0 ${bot} Z" fill="url(#hg)"/>
+    ${showAp ? `<path d="${line(ap)}" fill="none" stroke="var(--muted)" stroke-width="1.25" stroke-dasharray="3 3"/>` : ''}
+    <path d="${line(xs)}" fill="none" stroke="${col}" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+    ${endDot(X(n - 1), Y(xs[n - 1]), col)}${xl}
+    <g id="scrubG" style="display:none" pointer-events="none"><path d="" stroke="var(--text)" stroke-width="1" opacity=".35"/><circle r="4" fill="${col}" stroke="var(--card)" stroke-width="1.5"/></g>
     <rect x="0" y="0" width="${pw}" height="${bot}" fill="transparent"/></svg>`;
   return { sel, rr, body: `${svg}
-    <div class="legend" id="heroLeg" aria-live="polite"><span><i class="ln"></i>Value</span>${hasAp ? `<span><i class="ln dash"></i>Deposited ${fmt$(ap[n - 1])}</span><span class="end">gains exclude deposits</span>` : ''}</div>
+    <div class="legend" id="heroLeg" aria-live="polite">${showAp || (sel.all && hasAp) ? `<span>${showAp ? '<i class="ln"></i>' : ''}Deposited ${fmt$(ap[n - 1])}, not counted as gain</span>` : put$ >= 1 ? `<span>You deposited ${fmt$(put$)}, not counted as gain</span>` : '<span>Touch the line to see any day</span>'}</div>
     <div class="ranges" role="group" aria-label="Chart range">${R.map(r => `<button class="${r === sel ? 'on' : ''}" aria-pressed="${r === sel}" ${r.ok ? '' : 'disabled'} aria-label="${r.l}${r.ok ? '' : ' (not enough data)'}" onclick="UI.range='${r.k}';save(LS.ui,UI);render()">${r.k}</button>`).join('')}</div>` };
 }
 /** Touch / hover on the portfolio chart: nearest point by x → date, value and deposits under the chart. */
@@ -1570,7 +1625,7 @@ function viewMovs() {
   const m = curMonth(), all = movsDelMes(m), M = findMovs(all).sort((a, b) => ((b.date || '9999') + b.id).localeCompare((a.date || '9999') + a.id));
   const porCobrar = sumOf(live('reimbursements').filter(r => r.status === 'pending'), r => num(r.amount));
   let list = '', last = null;
-  for (const x of M) { list += movRow(x, x.date !== last); last = x.date; }
+  for (const x of M) { list += (x.date !== last ? dayHead(x.date) : '') + movRow(x); last = x.date; }
   if (list) list = `<div class="list" style="margin-top:0">${list}</div>`;
   else {
     const q = (UI.q || '').trim(), here = q ? all.filter(matchQ).length : 0, other = q && !here ? live('transactions').filter(x => isDate(x.date) && !x.date.startsWith(m) && matchQ(x)).map(x => x.date.slice(0, 7)).sort() : [];
@@ -1595,10 +1650,17 @@ function viewMovs() {
 }
 let rlT = null;
 function rerenderList() { clearTimeout(rlT); rlT = setTimeout(render, 150); }
-const movName = x => String(x.description || '').replace(/^(aplpay\s+)?((tst|sq|sp|py|paypal)\s*\*\s*)?/i, '').replace(/\s+\d{6,}\b/g, '').trim() || x.description || 'No description';   // without payment prefixes (SQ *, AplPay…) or long bank references
-/** One transaction. The day is written once, next to its first row. */
-function movRow(x, first, review) {
-  const r = reembolsoDe(x.id), imp = num(x.amount), d = isDate(x.date) ? new Date(x.date + 'T12:00') : null;
+const movName = x => calm(String(x.description || '').replace(/^(aplpay\s+)?((tst|sq|sp|py|paypal)\s*\*\s*)?/i, '').replace(/\s+\d{6,}\b/g, '').trim() || x.description || 'No description');   // without payment prefixes (SQ *, AplPay…) or long bank references
+/** Banks write in capitals: "BAR TAVERN" -> "Bar Tavern". Only on screen; initials and the state at the end stay. */
+const CAPS = new Set('MIT ATM ACH CVS MBTA USA US UK EU NYC UPS USPS AMC REI IKEA BMW HBO AT&T H&M IRS DMV TSA LLC II III TV PC ID SF DC'.split(' '));
+const calm = t => /[a-z]/.test(t) ? t : t.split(' ').map((w, i, a) => i && /^(TO|OF|AND|THE|AT|IN|ON|FOR|FROM|DE|DEL|LA|Y)$/.test(w) && i < a.length - 1 ? w.toLowerCase()
+  : i && i === a.length - 1 && /^(A[KLRZ]|C[AT]|D[CE]|FL|GA|HI|I[ADLN]|K[SY]|LA|M[ADEINOST]|N[CDEHJMVY]|O[HKR]|PA|RI|S[CD]|T[NX]|UT|V[AT]|W[AIVY])$/.test(w) ? w
+  : w.replace(/[^-\/*.,:()#]+/g, p => CAPS.has(p) || /\d/.test(p) ? p : p.toLowerCase().replace(/(^|&)([a-zà-ÿ])/g, (m, q, c) => q + c.toUpperCase()))).join(' ');
+/** The day, once, over its first row (each row also says it to a screen reader). */
+const dayHead = d => { const k = isDate(d) ? daysSince(d) : -1; return `<div class="dh" aria-hidden="true">${k === 0 ? 'Today' : k === 1 ? 'Yesterday' : dayLabel(d)}</div>`; };
+/** One transaction. */
+function movRow(x, review) {
+  const r = reembolsoDe(x.id), imp = num(x.amount);
   // who pays it back goes first and the card last, so what matters survives truncation; only "pending" gets colour
   const st = r ? (r.status === 'paid' ? `${esc(payerLabel(r.payer))} paid` : r.status === 'not_claimed' ? 'not claimed' : `<span class="acc">${esc(payerLabel(r.payer))} pending</span>`) : '';
   const tags = [
@@ -1608,7 +1670,7 @@ function movRow(x, first, review) {
     fromBot(x) ? '' : 'manual',
   ].filter(Boolean);
   const name = movName(x), card = esc(payLabel(x.payment || x.account) || '');
-  return `<div class="item${first ? '' : ' same'}"><div class="d" aria-hidden="true">${!first ? '' : d ? `<b>${d.getDate()}</b>${DIAS[d.getDay()].slice(0, 3)}` : '<b>–</b>'}</div>
+  return `<div class="item in">${movTile(x)}
     <div class="grow"><button class="open ell" ${review ? `aria-expanded="${!!EDIT && EDIT.id === x.id}" onclick="rvOpen` : 'onclick="editMov'}(${js(x.id)})">${esc(name)}<span class="vh">, ${dayLabel(x.date)}</span></button>
       ${review ? `<div class="s"><span class="cl${x.category ? '">' + esc(catLabel(x.category)) : ' ask">Choose a category'}</span>${[st, ...tags, card].filter(Boolean).map((p, i) => `<span>${i ? '&nbsp;· ' : ''}${p}</span>`).join('')}</div>`
       : `<div class="s ell">${[st, esc(x.category ? catLabel(x.category) : 'Uncategorized'), ...tags, card].filter(Boolean).join(' · ')}</div>`}</div>
@@ -1870,7 +1932,7 @@ function drawReview() {
   const s = document.getElementById('sheet'), y = s.scrollTop, R = rvRows(); let last;
   if (!R.length) return closeSheet();
   openSheet(plural(R.length, 'new transaction', 'new transactions'), `<div class="list rv">${R.map(x => {
-    const first = x.date !== last; last = x.date; return movRow(x, first, true) + (EDIT && EDIT.id === x.id ? rvPanel(x) : ''); }).join('')}</div>
+    const head = x.date !== last ? dayHead(x.date) : ''; last = x.date; return head + movRow(x, true) + (EDIT && EDIT.id === x.id ? rvPanel(x) : ''); }).join('')}</div>
     <div class="btns foot"><button class="btn" onclick="closeSheet()">Done</button></div>`);
   s.scrollTop = y;
 }
@@ -1906,21 +1968,21 @@ function viewReembs() {
   const L = f === 'pending' ? pend : R.filter(r => r.status === f).sort((a, b) => f === 'paid' ? (b.paid_date || '').localeCompare(a.paid_date || '') : (a.charge_date || '').localeCompare(b.charge_date || ''));
   const late = pend.some(r => r.payer === 'MIT' && daysSince(r.charge_date) > 30);
   return `
-  <div class="card">
+  <div class="card hero">
     <div class="lbl">Owed to you</div>
-    <div class="big">${fmt$(sumOf(pend, amount), 2)}</div>
-    <div class="small muted">${pend.length ? [mit ? `MIT ${fmt$(mit)}` : '', friends ? `friends ${fmt$(friends)}` : '', old > 0 ? `oldest <span class="${old > 30 ? 'warn' : ''}">${plural(old, 'day', 'days')}</span>` : ''].filter(Boolean).join(' · ') : 'Nobody owes you anything'}</div>
+    <div class="big">${big$(sumOf(pend, amount), 2)}</div>
+    <div class="sub">${pend.length ? [mit ? `MIT ${fmt$(mit)}` : '', friends ? `friends ${fmt$(friends)}` : '', old > 0 ? `oldest <span class="${old > 30 ? 'warn' : ''}">${plural(old, 'day', 'days')}</span>` : ''].filter(Boolean).join(' · ') : 'Nobody owes you anything'}</div>
     ${late ? '<div class="hint">Over 30 days: check the MIT claim in Concur</div>' : ''}
   </div>
   <div class="scroller">${STATUS.map(([k, l]) =>
     `<button class="chip ${f === k ? 'on' : ''}" aria-pressed="${f === k}" onclick="UI.rfilter='${k}';save(LS.ui,UI);render()">${l} (${R.filter(r => r.status === k).length})</button>`).join('')}</div>
   ${L.length ? `<div class="list" style="margin-top:0">${L.map(r => {
     const d = daysSince(r.charge_date);
-    return `<div class="item">
-      <div class="grow"><button class="open ell" onclick="editReemb(${js(r.id)})">${esc(r.description || 'No description')}</button>
+    return `<div class="item in">${tile(r.payer === 'MIT' ? ['work', '#2B7BE4'] : ['person', '#0F9088'], 'who')}
+      <div class="grow"><button class="open ell" onclick="editReemb(${js(r.id)})">${esc(movName(r))}</button>
         <div class="s">${esc(payerLabel(r.payer))} · ${fmtD(r.charge_date)}${r.status === 'pending' && isDate(r.charge_date) && d >= 0 ? ` · <span class="${d > 30 ? 'warn' : ''}">${d ? plural(d, 'day', 'days') : 'today'}</span>` : r.status === 'paid' ? ` · paid ${fmtD(r.paid_date)}` : ''}</div></div>
       <div class="right"><div class="amt">${fmt$(num(r.amount), 2)}</div>
-        ${r.status === 'pending' ? `<button class="mini" onclick="cobrar(${js(r.id)})" aria-label="Mark ${esc(r.description)}, ${fmt$(num(r.amount), 2)}, as paid">Mark paid</button>` : ''}</div>
+        ${r.status === 'pending' ? `<button class="mini" onclick="cobrar(${js(r.id)})" aria-label="Mark ${esc(movName(r))}, ${fmt$(num(r.amount), 2)}, as paid">Mark paid</button>` : ''}</div>
     </div>`;
   }).join('')}</div>` : `<div class="card empty" style="margin-top:0">No ${STATUS.find(s => s[0] === f)[1].toLowerCase()} reimbursements</div>`}`;
 }
@@ -1930,7 +1992,7 @@ function cobrar(id) {
   paidAt = Date.now();
   const r = DB.reimbursements[id], was = { id, status: r.status, paid_date: r.paid_date || '' };
   put('reimbursements', { id, status: 'paid', paid_date: today() }); render();
-  toast(`${r.description || 'Reimbursement'}: paid`, () => { put('reimbursements', was); render(); });
+  toast(`${r.description ? movName(r) : 'Reimbursement'}: paid`, () => { put('reimbursements', was); render(); });
 }
 /** In forms with a Save button: choose one (pick) or turn one on and off (tick). */
 function pick(b) { b.parentNode.querySelectorAll('button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); }
@@ -1973,30 +2035,30 @@ function viewResumen() {
   const gastos = sumOf(M, gastoMes), ingresos = sumOf(M, ingresoMes), left = ingresos - gastos;
   const byCat = {};
   M.forEach(x => { const c = gastoMes(x); if (c) byCat[catOf(x)] = (byCat[catOf(x)] || 0) + c; });
-  const cats = Object.entries(byCat).sort((a, b) => b[1] - a[1]), maxCat = Math.max(1, ...cats.map(c => c[1]));
+  const cats = Object.entries(byCat).sort((a, b) => b[1] - a[1]), catSum = sumOf(cats, c => Math.max(0, c[1])) || 1;
   // against the month before; a month still running, only against the same days of it
   const day = +today().slice(8), prevK = addMonths(m, -1), cut = m === cur && day < new Date(+m.slice(0, 4), +m.slice(5), 0).getDate() ? day : 31;
   const X = movsDelMes(prevK).filter(x => +String(x.date).slice(8, 10) <= cut);
-  const vs = (now, ref, good) => { if (!(ref > 0)) return ''; const d = (now / ref - 1) * 100; return Math.abs(d) < 0.5 ? 'the same' : `<span class="${(d > 0) === good ? 'pos' : 'neg'}">${pct(d, 0)}</span>`; };
-  const cmp = m > cur ? [] : [['income', vs(ingresos, sumOf(X, ingresoMes), true)], ['expenses', vs(gastos, sumOf(X, gastoMes), false)]].filter(c => c[1]);
+  const vs = (now, ref, good) => { if (!(ref > 0)) return ''; const d = (now / ref - 1) * 100; return Math.abs(d) < 0.5 ? pill(0, 'same') : pill(d, `${Math.abs(d).toFixed(0)}%`, good ? d : -d); };
+  const cmp = m > cur ? ['', ''] : [vs(ingresos, sumOf(X, ingresoMes), true), vs(gastos, sumOf(X, gastoMes), false)];
   // six months ending in this one, or in the month on screen when it is out of them; from the first month with data
   const end = m <= cur && m > addMonths(cur, -6) ? cur : m;
   const months = [5, 4, 3, 2, 1, 0].map(k => addMonths(end, -k)).filter(k => first && k >= first).map(k => { const Y = movsDelMes(k); return { k, i: sumOf(Y, ingresoMes), g: sumOf(Y, gastoMes) }; });
-  const mmax = Math.max(1, ...months.map(x => Math.max(x.g, x.i))), h = v => Math.max(0, v / mmax * 100);
+  // one bar per month from the zero line: up what was left, down what was missing
+  const up = Math.max(0, ...months.map(x => x.i - x.g)), dn = Math.max(0, ...months.map(x => x.g - x.i)), full = up + dn || 1, z = up / full * 100;
+  const bar = v => `<i class="${v < 0 ? 'dn' : ''}" style="${v < 0 ? `top:${z}%` : `bottom:${100 - z}%`};height:${Math.abs(v) / full * 100}%"></i>`;
   return `
   ${newsBanner()}
   ${budgetCard(m)}
   <div class="card">
-    <div class="kpis" style="padding:0;margin:0 -14px">
-      <div><div class="lbl"><i class="sq" style="background:var(--acc)"></i>Income</div><b>${fmt$(ingresos)}</b></div>
-      <div><div class="lbl"><i class="sq" style="background:var(--muted)"></i>Expenses</div><b>${fmt$(gastos)}</b></div>
-      <div><div class="lbl">Saved</div><b class="${cls(left)}">${fmtS(left)}</b></div>
-    </div>
-    ${cmp.length ? `<div class="hint">vs ${mon3(prevK)}${cut < 31 ? (cut > 1 ? ` 1–${cut}` : ' 1') : ''}: ${cmp.map(c => `${c[0]} ${c[1]}`).join(', ')}</div>` : ''}
-    ${months.length > 1 ? `<div class="mb" role="group" aria-label="Income, expenses and what was left, by month">${months.map(x => `<button class="${x.k === m ? 'on' : ''}" aria-pressed="${x.k === m}" onclick="setMonth('${x.k}')" aria-label="${monthLabel(x.k)}: income ${fmt$(x.i)}, expenses ${fmt$(x.g)}, saved ${fmtS(x.i - x.g)}"><span class="p"><i class="in" style="height:${h(x.i)}%"></i><i style="height:${h(x.g)}%"></i></span><span class="n">${mon3(x.k)}</span><span class="${cls(x.i - x.g)}">${x.i > x.g ? '+' : ''}${fmtK(x.i - x.g, 100)}</span></button>`).join('')}</div>` : ''}
+    <div class="hero"><div class="lbl">Saved</div><div class="big ${rnd(left, 0) < 0 ? 'neg' : ''}">${big$(left)}</div>
+      <div class="io"><div><div class="lbl">Income</div><b>${fmt$(ingresos)}</b>${cmp[0]}</div><div><div class="lbl">Expenses</div><b>${fmt$(gastos)}</b>${cmp[1]}</div></div>
+      ${cmp[0] || cmp[1] ? `<div class="hint">compared with ${mon3(prevK)}${cut < 31 ? (cut > 1 ? ` 1–${cut}` : ' 1') : ''}</div>` : ''}</div>
+    ${months.length > 1 ? `<div class="mb" style="--z:${z}%" role="group" aria-label="What was left each month">${months.map(x => `<button class="${x.k === m ? 'on' : ''}" aria-pressed="${x.k === m}" onclick="setMonth('${x.k}')" aria-label="${monthLabel(x.k)}: income ${fmt$(x.i)}, expenses ${fmt$(x.g)}, saved ${fmtS(x.i - x.g)}"><span class="p">${bar(x.i - x.g)}</span><span class="n">${mon3(x.k)}</span><span class="${cls(x.i - x.g)}">${x.i > x.g ? '+' : ''}${fmtK(x.i - x.g, 100)}</span></button>`).join('')}</div>` : ''}
   </div>
-  <div class="card"><div class="ct" style="margin-bottom:4px">By category</div>
-    ${cats.map(([c, v]) => `<button class="cat" onclick="openCat(${js(c)})"><span class="ell">${esc(c)}</span><span class="bar"><i style="width:${Math.max(0, v / maxCat * 100)}%"></i></span><b class="amt">${fmt$(v)}</b></button>`).join('') || `<div class="empty">No expenses in ${monthLabel(m)}</div>`}</div>`;
+  <div class="card"><div class="ct">By category</div>
+    ${cats.length ? `<div class="nwbar" aria-hidden="true">${cats.filter(c => c[1] > 0).map(([c, v]) => `<i style="flex:${v};background:${catLook(c)[1]}"></i>`).join('')}</div>` : ''}
+    ${cats.map(([c, v]) => `<button class="cat" onclick="openCat(${js(c)})">${tile(catLook(c), 'sm')}<span class="grow ell">${esc(c)}</span><span class="pc">${v > 0 ? (v / catSum < .01 ? '<1' : Math.round(v / catSum * 100)) + '%' : ''}</span><b class="amt">${fmt$(v)}</b></button>`).join('') || `<div class="empty">No expenses in ${monthLabel(m)}</div>`}</div>`;
 }
 
 /** Day-to-day budget card for any month with data: spent vs budget, where the month went over, final result. */
@@ -2009,25 +2071,28 @@ function budgetCard(m) {
   const S = sobreDelMes(m), B = S.budget, dim = new Date(+m.slice(0, 4), +m.slice(5), 0).getDate();
   const isNow = m === cur, dayN = isNow ? +today().slice(8) : dim;
   const T = budgetTrack(S, dim, dayN), left = B - S.gastado;
-  let st = '';
+  // what is left comes first; then what was spent, and how much a day until the end of the month
+  let main = big$(S.gastado), sub = 'spent', bad = false, tag = '', col = B > 0 ? 'var(--pos)' : 'var(--muted)';
   if (B > 0) {
-    if (left < 0) st = `<span class="neg">Over by ${fmt$(-left)}</span>${T.over ? `, since ${mon3(m)} ${T.over.day}` : ' with charges dated later this month'}`;
-    else if (!isNow) st = `<span class="pos">Under by ${fmt$(left)}</span>`;
+    const of = `${fmt$(S.gastado)} spent of ${fmt$(B)}${S.ref ? ' (current budget)' : ''}`;
+    if (left < 0) { if (!T.over) col = 'var(--neg)'; main = `${big$(-left)} over`; bad = true; sub = of + (T.over ? `, since ${mon3(m)} ${T.over.day}` : ', with charges dated later this month'); }
+    else if (!isNow) { main = `${big$(left)} left`; sub = of; }
     else {
       const diff = Math.round(T.c - T.pace);
-      st = `${fmt$(left)} left, about ${fmt$(left / (dim - dayN + 1))} a day · ` + (Math.abs(diff) >= 1
-        ? `<span class="${diff > 0 ? 'neg' : 'pos'}">${fmt$(Math.abs(diff))} ${diff > 0 ? 'over' : 'under'} pace</span>` : 'on pace');
+      main = `${big$(left)} left`; sub = `${of} · about ${fmt$(left / (dim - dayN + 1))} a day`;
+      if (diff >= 1) col = 'var(--amb)';
+      tag = Math.abs(diff) >= 1 ? `${fmt$(Math.abs(diff))} ${diff > 0 ? 'over' : 'under'} pace` : 'on pace';
     }
   }
   const nc = ajList('budget_categories').filter(c => !BUDGET_NEVER.includes(c)).length, np = ajList('budget_payments').length;
   const scope = B <= 0 ? 'Set a monthly budget' : !nc ? 'No categories chosen' : `Counts ${plural(nc, 'category', 'categories')} on ${np ? plural(np, 'card', 'cards') : 'all cards'}`;
   return `<div class="card bud">
-      <div class="lbl">Budget</div>
-      <div class="big">${fmt$(S.gastado)}${B > 0 ? ` <span class="of">of ${fmt$(B)}${S.ref ? ' (current budget)' : ''}</span>` : ''}</div>
-      ${st ? `<div class="st">${st}</div>` : ''}
-      ${paceChart(m, S, T, dim, dayN, isNow)}
+      <div class="hero"><div class="lbl">Budget</div>
+      <div class="big ${bad ? 'neg' : ''}">${main}</div>
+      <div class="sub">${sub}</div></div>
+      ${paceChart(m, S, T, dim, dayN, isNow, col, tag)}
       <div class="foot"><button class="link" onclick="openSettings('budget')" aria-label="Budget settings: ${scope}">${scope}</button>
-        <span class="legend" style="margin:0"><span><i class="ln"></i>Spent</span>${B > 0 ? '<span><i class="ln dash"></i>Pace</span>' : ''}</span></div>
+        ${B > 0 ? '<span class="legend" style="margin:0"><span><i class="ln"></i>Pace</span></span>' : ''}</div>
     </div>`;
 }
 /** Cumulative budget spending by day, the pace for the days so far, and the first day it went over the budget. */
@@ -2044,18 +2109,10 @@ function budgetTrack(S, dim, dayN) {
 }
 
 /** Cumulative spending against the pace line (0 on day 0 → the budget on the last day). */
-function paceChart(m, S, T, dim, dayN, isNow) {
+function paceChart(m, S, T, dim, dayN, isNow, col, tag) {
   const { pts, c, over } = T, B = S.budget, cmax = Math.max(0, ...pts.map(p => p[1]));
-  const W = chartW(), padR = 44, pw = W - padR, top = 8, plotH = 120, bot = top + plotH;
-  let ticks, hi;
-  if (B > 0 && cmax <= B) { hi = B; ticks = [0, B / 2, B]; }
-  else { const [, h, st] = niceScale(0, Math.max(cmax, B, 1)); hi = h; ticks = []; for (let v = 0; v <= h + st / 2; v += st) ticks.push(v); }
-  const step = ticks[1] - ticks[0] || 1;
-  const X = d => d / dim * pw, Y = v => bot - Math.max(0, v) / (hi || 1) * plotH;
-  // over budget and B is not a grid line: B gets its own line, and tick labels too close to it are dropped
-  const markB = B > 0 && !ticks.some(v => Math.abs(v - B) < 0.5);
-  let grid = ticks.filter(v => !(markB && v > 0 && Math.abs(Y(v) - Y(B)) < 14)).map(v => `<path d="M0 ${Y(v).toFixed(1)}H${pw}" stroke="var(--line)" stroke-width="1"/><text x="${W}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end" fill="var(--muted)">${hi < 1e4 ? fmt$(v) : fmtK(v, step)}</text>`).join('');
-  if (markB) grid += `<path d="M0 ${Y(B).toFixed(1)}H${pw}" stroke="var(--muted)" stroke-width="1" opacity=".5"/><text x="${W}" y="${(Y(B) + 4).toFixed(1)}" text-anchor="end" fill="var(--muted)">${hi < 1e4 ? fmt$(B) : fmtK(B, 1)}</text>`;
+  const W = chartW(), pw = W - 5, top = 28, plotH = 94, bot = top + plotH, hi = Math.max(B, cmax, 1);
+  const X = d => d / dim * pw, Y = v => bot - Math.max(0, v) / hi * plotH;
   const seg = a => a.map(([d, v], i) => `${i ? 'L' : 'M'}${X(d).toFixed(1)} ${Y(v).toFixed(1)}`).join(' ');
   // the line turns red from the day it crossed the budget
   const k = over ? pts.findIndex(p => p[0] === over.day) : -1;
@@ -2072,16 +2129,24 @@ function paceChart(m, S, T, dim, dayN, isNow) {
     + (clash(pw, hx) ? '' : `<text x="${pw}" y="${ly}" text-anchor="end" fill="var(--muted)">${L1}</text>`)
     + (isNow ? `<text x="${tx.toFixed(1)}" y="${ly}" text-anchor="${anc}" fill="var(--text)">${tl}</text>` : '');
   const ex = X(dayN), ey = Y(c);
-  const label = `Budget spending in ${monthLabel(m)}: ${fmt$(c)}${B ? ` of ${fmt$(B)}` : ''}${over ? `, over budget from ${mon} ${over.day}` : ''}`;
+  const label = `Budget spending in ${monthLabel(m)}: ${fmt$(c)}${B ? ` of ${fmt$(B)}` : ''}${tag ? `, ${tag}` : ''}${over ? `, over budget from ${mon} ${over.day}` : ''}`;
+  // the tag next to today's point: the first place where it covers neither line
+  const bw = tag.length * 6.6 + 14, q = x => Y(B * x / pw);   // q: height of the pace line at x
+  const at = [[ex - bw + 10, ey - 32], [ex - 10, ey + 11], [ex - 10, ey - 32]].map(([x, y]) => [Math.min(Math.max(x, 0), W - bw), y]);
+  const [bx, by] = at.find(([x, y]) => y + 21 < bot && (q(x + bw) > y + 23 || q(x) < y - 2)) || [at[0][0], Math.min(ey - 5, q(at[0][0] + bw)) - 27];
+  // the budget, written where the pace line ends, unless the tag or the spending line is there
+  const near = pts.filter(p => X(p[0]) > pw - 58).map(p => p[1]), hit = Math.max(...near) > B && Y(B) - Y(Math.min(...near)) < 20;
+  const cap = B > 0 && !hit && !(tag && by < Y(B) + 6 && bx + bw > pw - 46);
   return `<svg class="chart" width="${W}" height="${bot + 20}" viewBox="0 0 ${W} ${bot + 20}" role="img" aria-label="${esc(label)}">
-    ${grid}
-    ${B > 0 ? `<path d="M0 ${Y(0).toFixed(1)}L${X(dim).toFixed(1)} ${Y(B).toFixed(1)}" stroke="var(--muted)" stroke-width="1.25" stroke-dasharray="3 3" fill="none"/>` : ''}
-    ${pts.length > 1 ? `<path d="${seg(pts)} L${ex.toFixed(1)} ${bot} L0 ${bot} Z" fill="var(--acc)" opacity=".1"/>` : ''}
-    ${isNow ? dash(ex, top, bot) : ''}
-    <path d="${seg(ok)}" fill="none" stroke="var(--acc)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-    ${bad.length ? `<path d="${seg(bad)}" fill="none" stroke="var(--neg)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>` : ''}
-    ${over ? `<circle cx="${X(over.day).toFixed(1)}" cy="${Y(over.c).toFixed(1)}" r="3.5" fill="var(--neg)" stroke="var(--card)" stroke-width="1.5"/>` : ''}
-    ${endDot(ex, ey, over ? 'var(--neg)' : 'var(--acc)')}${xl}</svg>`;
+    <defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${over ? 'var(--neg)' : col}" stop-opacity=".22"/><stop offset="1" stop-color="${over ? 'var(--neg)' : col}" stop-opacity=".02"/></linearGradient></defs>
+    <path d="M0 ${bot}H${W}" stroke="var(--line)" stroke-width="1"/>
+    ${B > 0 ? `<path d="M0 ${bot}L${pw} ${Y(B).toFixed(1)}" stroke="var(--muted)" stroke-width="1.25" stroke-dasharray="3 3" fill="none"/>` : ''}
+    ${cap ? `<text x="${W}" y="${(Y(B) - 6).toFixed(1)}" text-anchor="end" fill="var(--muted)">${fmt$(B)}</text>` : ''}
+    ${pts.length > 1 ? `<path d="${seg(pts)} L${ex.toFixed(1)} ${bot} L0 ${bot} Z" fill="url(#bg)"/>` : ''}
+    <path d="${seg(ok)}" fill="none" stroke="${col}" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
+    ${bad.length ? `<path d="${seg(bad)}" fill="none" stroke="var(--neg)" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>` : ''}
+    ${endDot(ex, ey, over ? 'var(--neg)' : col)}
+    ${tag ? `<rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${bw.toFixed(1)}" height="21" rx="6" fill="${col}"/><text x="${(bx + bw / 2).toFixed(1)}" y="${(by + 14.8).toFixed(1)}" text-anchor="middle" style="font-weight:600" fill="var(--card)">${tag}</text>` : ''}${xl}</svg>`;
 }
 
 /* ------------------------------------------------------------------ AJUSTES */
