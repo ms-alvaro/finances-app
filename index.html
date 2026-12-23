@@ -200,14 +200,27 @@ a.btn{display:grid;place-items:center;text-decoration:none} .btn[aria-disabled=t
 .nwhead{display:flex;align-items:baseline;justify-content:space-between;margin:6px 14px 8px;font-size:13px;color:var(--muted)}
 .nwhead b{color:var(--text);font-weight:600}
 .nwprog{display:flex;gap:4px;margin:0 14px 12px}.nwprog i{flex:1;height:3px;border-radius:2px;background:var(--soft)}.nwprog i.on{background:var(--acc)}
-.stack{position:relative;height:300px;touch-action:pan-y;margin-bottom:26px}
+.stack{position:relative;height:clamp(300px,calc(100svh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 350px),460px);touch-action:pan-y;margin-bottom:26px}
 .ncard{position:absolute;inset:0;background:var(--card);border-radius:var(--r);box-shadow:var(--float);padding:18px 16px;display:flex;flex-direction:column;gap:8px;user-select:none;-webkit-user-select:none;transition:transform .32s cubic-bezier(.2,.8,.2,1),opacity .32s}
 .ncard.drag{transition:none}
 .src{font-size:13px;color:var(--muted)}
 .src b{color:var(--text);font-weight:600}.src b.own{color:var(--acc-tx)}
 .ncard h2{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;font-size:20px;line-height:1.25;margin:0;letter-spacing:-.01em;font-weight:700}
 .ncard p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden;margin:0;font-size:15px;line-height:1.45;color:var(--text);text-wrap:pretty}
+/* the photo takes the height the text leaves; a story without one uses that room for bigger text */
+.npic,.nthumb{--ph:color-mix(in srgb,var(--muted) 16%,var(--card))}
+.npic{flex:1 1 0;min-height:0;width:calc(100% + 32px);margin:0 -16px 4px;object-fit:cover;object-position:50% 30%;border-radius:var(--r) var(--r) 0 0;background:var(--ph);pointer-events:none}
+.ncard.pic{padding-top:0}.ncard.pic h2{flex:none;-webkit-line-clamp:3}.ncard.pic p{flex:none;-webkit-line-clamp:2}
+@media (min-height:680px){.ncard.pic p{-webkit-line-clamp:4}}
+@media (min-height:680px){.ncard:not(.pic) h2{font-size:22px}.ncard:not(.pic) p{font-size:16px}}
+@media (min-height:780px){.ncard:not(.pic) h2{font-size:24px}.ncard:not(.pic) p{font-size:17px;-webkit-line-clamp:8}}
+.nx{flex:none;margin:auto 0 0;padding:8px 10px;border-radius:var(--rc);background:var(--bg);font-size:13px;line-height:18px;color:var(--muted);display:grid;gap:6px}
+.nx dt{display:inline;font-weight:600;color:var(--text)}.nx dt::after{content:": "}.nx dd{display:inline;margin:0}
+.ncard:has(.nx){padding-bottom:12px}.ncard.tight h2{font-size:20px;-webkit-line-clamp:4}.ncard.tight p{font-size:15px;-webkit-line-clamp:3}.ncard:not(.pic) :is(h2,p){flex:none}
+@media (min-height:780px){.ncard:not(.pic) .nx{font-size:15px;line-height:21px;padding:12px 14px}}
+.nthumb{width:64px;height:48px;flex:none;object-fit:cover;object-position:50% 30%;border-radius:var(--rc);background:var(--ph)}
 .stamp{position:absolute;bottom:18px;font-weight:700;font-size:15px;padding:4px 10px;border-radius:var(--rc);border:2px solid;background:var(--card);opacity:0}
+.ncard.pic .stamp{bottom:auto;top:16px}
 .stamp.keep{left:16px;color:var(--acc-tx)}.stamp.skip{right:16px;color:var(--muted)}
 .nact{display:flex;justify-content:center;align-items:center;gap:22px;margin:0 0 10px}
 .nact button{width:56px;height:56px;border-radius:50%;border:0;background:var(--card);box-shadow:var(--float);display:grid;place-items:center;color:var(--muted)}
@@ -564,7 +577,7 @@ function put(tab, row, opts = {}) {
 function persist() { save(LS.db, DB); save(LS.dirty, DIRTY); updateSyncBadge(); }
 const dirtyCount = () => Object.values(DIRTY).reduce((s, o) => s + Object.keys(o).length, 0);
 
-const APP_VERSION = '2026.12.23-3';   // súbela junto con la caché de sw.js en cada versión
+const APP_VERSION = '2026.12.23-4';   // súbela junto con la caché de sw.js en cada versión
 /* ------------------------------------------------------------------ sincronización */
 let syncing = false, again = false, syncTimer = null;   // again: asked for while another one was running
 function scheduleSync(ms = 2500) { clearTimeout(syncTimer); syncTimer = setTimeout(() => syncNow(false), ms); }
@@ -877,6 +890,7 @@ function renderNav() {
 function clearFind() { UI.q = ''; UI.filter = 'all'; UI.cat = ''; }
 function go(t) {
   if (t !== 'transactions' || UI.tab === t) clearFind();
+  if (t === 'news') noPic.clear();
   UI.tab = t; save(LS.ui, UI); window.scrollTo(0, 0); render();
   if (t === 'portfolio') refreshQuotes(false);
 }
@@ -941,7 +955,9 @@ const endDot = (x, y, c = 'var(--acc)') => `<circle cx="${x.toFixed(1)}" cy="${y
 /* ------------------------------------------------------------------ NEWS
    Web only. Once a day the page reads the public RSS of the NYT, WSJ and MarketWatch and picks the most
    important stories of any kind here, on the device: nothing about your holdings is sent anywhere. If the Apps Script News.gs is ever
-   installed, its settings.news_today is used instead. With no stories the tab and the banner are hidden. */
+   installed, its settings.news_today is used instead. With no stories the tab and the banner are hidden.
+   Photos: the one each paper sends with its story, asked straight to that paper without cookies.
+   The paper sees the site the app is served from, as it does with the feeds. Holdings don't change which stories or photos are asked for. */
 // The native iOS shell opens this same page: its web view has no "Safari/" in the user agent
 // (a web app saved to the home screen doesn't either, but that one reports standalone).
 const NATIVE_APP = /iPhone|iPad|iPod/.test(navigator.userAgent) && !/Safari\//.test(navigator.userAgent) && navigator.standalone !== true;
@@ -962,7 +978,7 @@ const NEWS_FREQ = new Set(['trump', 'administrat', 'president', 'white', 'house'
 let NEWS_WEB = load(LS.news, null), newsBusy = false, newsTry = 0;
 
 async function loadNews() {
-  if (NATIVE_APP || newsBusy || (NEWS_WEB && NEWS_WEB.v === 2 && NEWS_WEB.date === today() && !NEWS_WEB.partial) || !live('positions').length) return;
+  if (NATIVE_APP || newsBusy || (NEWS_WEB && NEWS_WEB.v === 3 && NEWS_WEB.date === today() && !NEWS_WEB.partial) || !live('positions').length) return;
   if (Date.now() - newsTry < 6e5) return;            // after a failure, wait 10 minutes
   newsBusy = true; newsTry = Date.now();
   try {
@@ -974,7 +990,7 @@ async function loadNews() {
     }));
     const items = pickNews(feeds.map(f => f || [])), partial = feeds.filter(Boolean).length < NEWS_FEEDS.length / 2;   // half the sources failed: try again later
     const had = NEWS_WEB && NEWS_WEB.date === today() ? NEWS_WEB.items.length : 0;
-    if (items.length && !(partial && had >= items.length)) { NEWS_WEB = { v: 2, date: today(), items, partial }; save(LS.news, NEWS_WEB); if (UI.tab === 'summary' || UI.tab === 'news') render(); else renderNav(); }
+    if (items.length && !(partial && had >= items.length)) { NEWS_WEB = { v: 3, date: today(), items, partial }; save(LS.news, NEWS_WEB); if (UI.tab === 'summary' || UI.tab === 'news') render(); else renderNav(); }
   } finally { newsBusy = false; }
 }
 function parseNews(xml) {
@@ -982,9 +998,10 @@ function parseNews(xml) {
   const get = (it, t) => (it.getElementsByTagName(t)[0]?.textContent || '').trim();
   const plain = h => (new DOMParser().parseFromString(h, 'text/html').body.textContent || '').replace(/\s+/g, ' ').trim();
   const cut = (t, n) => t.length <= n ? t : t.slice(0, n).replace(/\s+\S*$/, '') + '…';
+  const photo = it => [...it.getElementsByTagName('media:content')].filter(m => (m.getAttribute('medium') || 'image') === 'image').map(m => m.getAttribute('url')).find(u => /^https:\/\//.test(u || ''));
   return [...doc.getElementsByTagName('item')].map(it => {
     const url = get(it, 'link').replace(/([?&])mod=[^&]*&?/, '$1').replace(/[?&]$/, ''), when = new Date(get(it, 'pubDate'));
-    return { id: url, url, when, title: cut(plain(get(it, 'title')), 160), text: cut(plain(get(it, 'description')), 260), src: /marketwatch\.com/.test(url) ? 'MarketWatch' : /nytimes\.com/.test(url) ? 'NYT' : 'WSJ' };
+    return { id: url, url, when, title: cut(plain(get(it, 'title')), 160), text: cut(plain(get(it, 'description')), 260), img: photo(it), src: /marketwatch\.com/.test(url) ? 'MarketWatch' : /nytimes\.com/.test(url) ? 'NYT' : 'WSJ' };
   }).filter(n => /^https:\/\//.test(n.url) && n.title && !isNaN(n.when) && !NEWS_NOT.test(n.title) && !NEWS_NOT_URL.test(n.url));
 }
 const newsWords = t => new Set(t.toLowerCase().replace(/\b([a-z])\.([a-z])\./g, '$1$2').split(/[^a-z0-9]+/)
@@ -1017,7 +1034,7 @@ function pickNews(feeds) {
   const ranked = groups.map(g => {
     const best = g.reduce((a, b) => (b.text && (!a.text || b.pts > a.pts) ? b : a)), papers = [...new Set(g.map(n => n.src))];
     const own = held.find(p => p.re.test(best.title)), section = NEWS_SECTIONS[(best.url.match(/\.com\/(?:\d+\/\d+\/\d+\/)?([a-z-]+)\//) || [])[1]] || best.section;
-    const pts = papers.reduce((t, p) => t + Math.max(...g.filter(n => n.src === p).map(n => n.pts)), 0) * (papers.length > 1 ? 1.5 : 1) + (own ? .2 : 0);
+    const pts = papers.reduce((t, p) => t + Math.max(...g.filter(n => n.src === p).map(n => n.pts)), 0) * (papers.length > 1 ? 1.5 : 1);   // holdings only label a story: if they changed the choice, the photos asked for would hint at them
     return { best, papers, own, section, pts, words: g.map(n => n.tw) };
   }).sort((a, b) => b.pts - a.pts);
   const out = [], per = {}, told = [];
@@ -1028,7 +1045,7 @@ function pickNews(feeds) {
     told.push(...r.words);
     per[r.section] = (per[r.section] || 0) + 1;
     const n = r.best;
-    out.push({ id: n.url, ticker: r.own ? r.own.t : r.section, held: !!r.own, papers: r.papers, src: n.src, at: n.when.toISOString(), title: n.title, text: n.text, url: n.url });
+    out.push({ id: n.url, ticker: r.own ? r.own.t : r.section, held: !!r.own, papers: r.papers, src: n.src, at: n.when.toISOString(), title: n.title, text: n.text, img: n.img, url: n.url });
   }
   return out;
 }
@@ -1040,6 +1057,172 @@ function newsData() {
 const hasNews = () => newsData().items.length > 0 || (!NATIVE_APP && (UI.saved || []).length > 0);
 function newsState() { const d = newsData(); if (!UI.news || UI.news.date !== d.date) { UI.news = { date: d.date, done: [] }; save(LS.ui, UI); } return UI.news; }
 const newsLeft = () => { const st = newsState(); return newsData().items.filter(n => !st.done.includes(n.id)); };
+/** The paper's own smaller crop of a photo: "big" for the card, else the thumbnail of a saved story. An address it doesn't know is used as it is. */
+function newsCrop(u, big) {
+  if (/^https:\/\/static01\.nyt\.com\/[^?]+$/.test(u)) return u.replace(/-mediumSquareAt3X(?=(-v\d+)?\.\w+$)/, big ? '-threeByTwoMediumAt2X' : '-threeByTwoSmallAt2X') + '?quality=75&auto=webp';
+  return /^https:\/\/images\.(wsj|mktw)\.net\/im-\d+$/.test(u) ? `${u}?width=${big ? 900 : 200}&size=1.5` : u;
+}
+const noPic = new Set();   // photos that failed: a redraw doesn't ask for them again until you open News another time
+const newsPhoto = (u, big) => { const c = newsCrop(u, big); return noPic.has(c) ? u : c; };
+const newsImg = (n, big) => /^https:\/\//.test(n.img || '') && !noPic.has(n.img) ? `<img class="${big ? 'npic' : 'nthumb'}" src="${esc(newsPhoto(n.img, big))}" data-full="${esc(n.img)}" alt="" crossorigin="anonymous" referrerpolicy="no-referrer" decoding="sync" draggable="false" onerror="newsNoImg(this)">` : '';
+/** That crop doesn't exist: try the photo as the paper sent it. That one fails too (no signal): the story stays as text. */
+function newsNoImg(i) {
+  noPic.add(i.getAttribute('src'));
+  if (i.dataset.full && i.getAttribute('src') !== i.dataset.full) { i.src = i.dataset.full; i.dataset.full = ''; return; }
+  const c = i.closest('.ncard'), n = c && newsById(c.dataset.id);
+  c?.classList.remove('pic'); i.remove(); if (!n) return;   // a saved story
+  c.querySelector('.nx')?.remove(); c.querySelector('.stamp').insertAdjacentHTML('beforebegin', newsNotes(n)); fitNews(c);   // without the photo there is other room
+}
+// The words of a story explained in plain English, right on its card: all written here, nothing is looked up outside. The ones higher up win.
+const NEWS_WORDS = [
+  [/\bchip[- ](trade[- ])?(exports?|controls?|crackdown|curbs?|bans?|laws?|bills?|restrictions?)\b|\b(AI|tech|technology)[- ]exports?\b|\bexport[- ](controls?|curbs?|bans?|limits?|laws?|bills?|restrictions?)\b|\brestrictions on (advanced |AI )?(micro)?chips?\b/i, 'Export controls', 'Limits on selling some products, like advanced chips, to other countries.'],
+  [/\bconsumer[- ](confidence|sentiment|mood)/i, 'Consumer confidence', 'How good or bad people feel about the economy. When it drops, they tend to spend less.'],
+  [/\bcredit rating|\bdebt (is |was )?downgraded|\bdowngrad(es?|ed|ing) \S+ (debt|credit|rating)|\b(S&P|Moody[’']s|Fitch)( Global| Ratings)* (downgrades|downgraded|cuts|lowers)\b|\bjunk (status|rating)/i, 'Credit rating', 'A grade for how likely a company or country is to pay back its debts.'],
+  [/\bnuclear(-powered)? sub(marine)?s?\b/i, 'Nuclear submarine', 'It runs on a nuclear reactor, so it can stay underwater for months.'],
+  [/\b(stock|oil|gas|gold|crude|Dow|Nasdaq|S&P( 500)?|Treasury) futures\b/i, 'Futures', 'Deals to buy or sell later at a price set today. They hint at where prices may go.'],
+  [/\binflation-protected|\bTIPS\b/, 'Inflation-linked bonds', 'Loans to the U.S. government that pay more when prices rise, to protect savings.'],
+  [/\b(bonds?|treasur(y|ys|ies)|notes?|gilts?|bunds?|\d+-year)([’']s)?( notes?| bonds?)? yields?\b|\byields? on (\w+ )?(\w+[- ])?(bonds?|notes?|treasur|gilts?|debt|\d+-year)/i, 'Yield', 'What investors earn a year for lending their money. When it rises, other loans cost more too.'],
+  [/\btreasur(ys|ies)\b|\btreasury (bonds?|notes?|bills?)\b/i, 'Treasurys', 'Loans investors make to the U.S. government, seen as among the safest places for money.'],
+  [/\b(corporate|government|municipal|junk) bonds?\b|\bbond (market|investor|trader|sale|price)/i, 'Bonds', 'Loans to a company or government. They pay interest and are paid back on a set date.'],
+  [/\bmortgage[- ]rates?\b/i, 'Mortgage rates', 'The interest you pay on a loan to buy a home.'],
+  [/\binterest[- ]rates?\b|^(?!.*\b(tax|insurance|utility|postal|jobless|unemployment) rate).*\brate[- ](hike|cut|decision|call)s?\b|\b(Fed|ECB|BOJ|banks?|policymakers)\b.{0,80}\b(rais|cut|h[eo]ld|lower|lift|hik|keep|kept|leav|left)\w* (its |key |benchmark )*rates\b/i, 'Interest rates', 'The price of borrowing money. When they rise, loans cost more and savings earn more.'],
+  [/\bFed\b(?! ([Uu]p|[Bb]y)\b)|\bFederal Reserve\b/, 'The Fed', 'The U.S. central bank. It sets interest rates to keep prices and jobs steady.'],
+  [/\bECB\b|\bEuropean Central Bank\b/, 'ECB', 'The central bank of the countries that use the euro. It sets their interest rates.'],
+  [/\bBOJ\b|\bBank of Japan\b/, 'Bank of Japan', 'Japan’s central bank. It sets the country’s interest rates.'],
+  [/\bcentral banks?\b/i, 'Central bank', 'A country’s main bank. It sets interest rates to keep prices steady.'],
+  [/\bCPI\b|\bconsumer[- ]price index\b/i, 'CPI', 'The best-known measure of inflation: what a basket of everyday things costs.'],
+  [/\bjobless claims\b|\bunemployment claims\b/i, 'Jobless claims', 'How many people asked for unemployment pay that week. A quick sign of layoffs.'],
+  [/\bjobs report\b|\bpayrolls\b/i, 'Jobs report', 'The monthly count of jobs a country gained or lost.'],
+  [/\brecessions?\b/i, 'Recession', 'A stretch when the economy shrinks: less spending, less hiring and lower profits.'],
+  [/\bGDP\b|\bgross domestic product\b/i, 'GDP', 'The value of everything a country produces. It shows whether its economy is growing.'],
+  [/\bretail sales\b/i, 'Retail sales', 'What people spend in stores and online. It shows how strong the economy is.'],
+  [/\bindustrial production\b|\bfactory (sales|output|orders)\b/i, 'Factory output', 'How much factories make or sell. When it falls, the economy is often slowing.'],
+  [/\btariffs?\b/i, 'Tariffs', 'Taxes on goods that come from another country. Shoppers often end up paying more.'],
+  [/\btrade (deficit|gap)\b/i, 'Trade deficit', 'When a country buys more from other countries than it sells to them.'],
+  [/^(?!.*\bsanctions? (\w+ ){0,2}(lawyer|attorney|law firm)).*\bsanctions\b/i, 'Sanctions', 'Penalties that cut a country, company or person off from trade or banks.'],
+  [/\b(oil|supply) glut\b/i, 'Oil glut', 'More oil for sale than buyers need, which usually lowers its price.'],
+  [/\bOPEC\b/, 'OPEC', 'A group of oil-producing countries that agree on how much to pump, which moves the price.'],
+  [/\bBrent (crude|oil)\b|\bWTI\b|\bWest Texas Intermediate\b/i, 'Brent and WTI', 'The two prices used around the world as a reference for a barrel of oil.'],
+  [/\bStrait of Hormuz\b/i, 'Strait of Hormuz', 'A narrow sea passage next to Iran, the only way out by ship for the Persian Gulf’s oil.'],
+  [/\bIPOs?\b|\binitial public offering/i, 'IPO', 'The first time a company sells its shares to the public.'],
+  [/\b(its|the company[’']s|shareholders?[’']?) voting power\b|\bsuper-?voting\b|\bclass [AB] shares\b/i, 'Voting power', 'Some shares carry more votes, so an owner of few of them can still control a company.'],
+  [/^(?!.*\bat stake\b).*(\bstake in\b|\b(majority|minority|controlling|\d+%|percent|[bm]illion) stakes?\b|\b(sell|buy|take|raise|boost|cut|trim)(s|ing)? ((?!at\b)[\w’']+ ){0,3}stake\b)/i, 'Stake', 'The part of a company that someone owns.'],
+  [/\bhostile takeover\b|\btakeover (bid|offer|deal)\b/i, 'Takeover', 'One company buying another, sometimes against the wishes of its bosses.'],
+  [/\bmergers?\b/i, 'Merger', 'Two companies joining into one.'],
+  [/\bantitrust\b/i, 'Antitrust', 'Laws against companies blocking competition, like agreeing on prices or shutting out rivals.'],
+  [/\bprivate[- ]equity\b|\bbuyout firms?\b/i, 'Private equity', 'Firms that buy whole companies, change them and try to sell them for more.'],
+  [/\bprivate credit\b/i, 'Private credit', 'Loans to companies made by investment funds instead of banks.'],
+  [/\bcredit markets?\b/i, 'Credit markets', 'Where companies and governments borrow money from investors.'],
+  [/\bventure[- ]capital(ists?)?\b|\bVCs?\b/i, 'Venture capital', 'Money put into young companies in exchange for a part of them.'],
+  [/\bhedge funds?\b/i, 'Hedge fund', 'A private fund for wealthy investors, free to use riskier strategies.'],
+  [/\bshort[- ]sell(er|ing)/i, 'Short seller', 'Someone who makes money when a stock goes down.'],
+  [/^(?!.*\b(guns?|firearms?|weapons?)\b).*\b(buybacks?|(share|stock) repurchases?)\b/i, 'Buyback', 'A company buying its own shares. With fewer left, each one owns a bigger slice.'],
+  [/^(?!.*\b(peace|tariff|warrior) dividend).*\bdividends?\b/i, 'Dividend', 'Cash a company pays its owners for each share they hold.'],
+  [/\bprofit margins?\b|\bgross margins?\b/i, 'Profit margin', 'What is left of each dollar of sales after paying costs.'],
+  [/\b(quarterly|(first|second|third|fourth)-quarter) (earnings|results|profit)|\bearnings (report|season|call)/i, 'Earnings', 'A company’s profit. Companies on the stock market have to publish it regularly.'],
+  [/\b(profit|earnings|revenue|sales|full-year|annual)([- ]growth)? (guidance|outlook|forecasts?)\b|\bguidance cut\b/i, 'Forecast', 'What the company itself expects to sell or earn in the coming months.'],
+  [/\bvaluations?\b/i, 'Valuation', 'What investors think the whole company is worth.'],
+  [/\bbankrupt(cy|cies)?\b|\bchapter 11\b/i, 'Bankruptcy', 'A legal way out for those who can’t pay their debts: close, or get time to reorganize.'],
+  [/\binternal controls?\b/i, 'Internal controls', 'The checks a company uses to catch its own mistakes and fraud.'],
+  [/\bsuccession (plan|planning)\b/i, 'Succession plan', 'Deciding in advance who takes over when the boss leaves.'],
+  [/\bno[- ]confidence\b/i, 'No-confidence vote', 'A vote on whether leaders still have support. If they lose, they usually have to go.'],
+  [/\bwrite-?downs?\b/i, 'Write-down', 'Admitting that something the company owns is worth less than it said before.'],
+  [/\bcapital (buffer|requirement)s?\b/i, 'Capital buffer', 'Money a bank must keep aside so that it can survive bad times.'],
+  [/\bbuyouts?\b/i, 'Buyout', 'Buying control of a company. For workers, it means money offered to leave their job.'],
+  [/\bdollar index\b/i, 'Dollar index', 'It shows how strong the dollar is against a group of other currencies.'],
+  [/\bbull market\b/i, 'Bull market', 'A long stretch of rising prices.'],
+  [/\bbear market\b/i, 'Bear market', 'A fall of 20% or more from the last high.'],
+  [/\bmarket correction\b|\bcorrection territory\b|\benter(s|ed)? (a )?correction\b/i, 'Correction', 'A fall of 10% or more from the last high.'],
+  [/\bvolatility\b|\bvolatile (\w+ )?(market|stock|share|price|trading|week|day|month|quarter|session)/i, 'Volatility', 'Big ups and downs in a short time, usually in prices.'],
+  [/\bS&P 500\b/, 'S&P 500', 'An index of about 500 big U.S. companies, used to see how the stock market is doing.'],
+  [/\bNasdaq\b/, 'Nasdaq', 'A U.S. stock exchange with many tech companies. Its index shows how they are doing.'],
+  [/\bthe Dow\b|\bDow (Jones Industrial|industrials|falls|rises|drops|gains|jumps|slips|climbs|tops|ends|closes|sinks|slides|tumbles|soars|surges|hits)\b/i, 'The Dow', 'An index of 30 large U.S. companies, a quick look at how the stock market is doing.'],
+  [/\bNikkei\b/, 'Nikkei', 'The best-known index of Japan’s stock market.'],
+  [/\bETFs?\b|\bindex funds?\b/i, 'ETFs and index funds', 'A basket of many stocks or bonds that you buy as one.'],
+  [/\bstablecoins?\b/i, 'Stablecoin', 'A digital coin made to keep a steady value, usually one dollar.'],
+  [/\bcrypto(currenc(y|ies))?\b|\bbitcoin\b/i, 'Crypto', 'Digital money not run by any government or bank. Its price can change a lot.'],
+  [/\bTrump ([Aa]ccounts|Account)\b(?! of\b)/, 'Trump Accounts', 'Investment accounts for children with tax advantages, created by a 2025 U.S. law.'],
+  [/\bdata[- ]cent(er|re)s?\b/i, 'Data centers', 'Huge buildings full of computers that run the internet and AI. They use a lot of power.'],
+  [/\b(Open)?AI agents?\b|\bagentic\b/i, 'AI agents', 'AI programs that carry out tasks on their own, not just answer questions.'],
+  [/\b(AI|language) models?\b/i, 'AI model', 'The trained program behind tools like ChatGPT.'],
+  [/\bcyber[- ]?attacks?\b|\bransomware\b/i, 'Cyberattack', 'Breaking into computers to steal, spy or demand money.'],
+  [/\b(electric|power) grid\b/i, 'Power grid', 'The network that carries electricity from power plants to homes.'],
+  [/\bsemiconductors?\b|\bchip[- ]?(stocks?|makers?|industry)\b|\b(AI|computer) chips?\b/i, 'Semiconductors', 'The tiny chips inside computers, phones, cars and the machines that run AI.'],
+  [/\bsupply[- ]chains?\b/i, 'Supply chain', 'All the companies and steps it takes to make a product and get it to you.'],
+  [/^(?!.*\b([Ff]utures|[Cc]anola|[Cc]otton|[Cc]ocoa|[Ss]ugar|NYSE)\b).*(\bICE\b|\bImmigration and Customs Enforcement\b)/, 'ICE', 'The U.S. agency that enforces immigration law: it detains and deports people.'],
+  [/\bDHS\b|\bHomeland Security\b/i, 'Homeland Security', 'The U.S. department in charge of borders, immigration and safety at home.'],
+  [/\bDOJ\b|\bJustice Department\b|\bDepartment of Justice\b/, 'Justice Department', 'The U.S. government’s lawyers. They investigate crimes and take cases to court.'],
+  [/^(?!.*\b([Ff]ootball|[Bb]asketball|[Bb]aseball|[Cc]hampionship|[Pp]layoffs?|[Cc]oach)\b).*(\bSEC\b|\bSecurities and Exchange Commission\b)/, 'SEC', 'The U.S. agency that watches over the stock market and its rules.'],
+  [/\bFTC\b|\bFederal Trade Commission\b/, 'FTC', 'The U.S. agency that protects shoppers and fair competition.'],
+  [/\bFDA\b|\bFood and Drug Administration\b/, 'FDA', 'The U.S. agency that approves medicines and watches over food safety.'],
+  [/\bCDC\b|\bCenters for Disease Control\b/, 'CDC', 'A public health agency that tracks diseases and advises how to prevent them.'],
+  [/\bMedicare\b/, 'Medicare', 'U.S. public health insurance, mainly for people 65 and older.'],
+  [/\bMedicaid\b/, 'Medicaid', 'U.S. public health insurance for people with low incomes.'],
+  [/\bSocial Security\b/, 'Social Security', 'The U.S. public pension system, paid for with a tax on wages.'],
+  [/\bNATO\b/i, 'NATO', 'A military alliance: the U.S., Canada and most of Europe promise to defend each other.'],
+  [/\bIMF\b|\bInternational Monetary Fund\b/, 'IMF', 'An organization of most of the world’s countries that lends to those in money trouble.'],
+  [/\bOECD\b/, 'OECD', 'A group of mostly rich countries that studies and compares their economies.'],
+  [/\bG-?20\b|\bGroup of 20\b/, 'Group of 20', 'The world’s biggest economies, which meet to agree on common plans.'],
+  [/\bG-?7\b|\bGroup of (7|Seven)\b/, 'Group of 7', 'Seven rich democracies, including the U.S., Japan and Germany, that meet every year.'],
+  [/\beuro[- ]?(zone|area)\b/i, 'Eurozone', 'The European countries that use the euro.'],
+  [/\b(israeli|jewish|west bank) settle(ments?|rs?)\b|\bsettle(ments?|rs)\b.{0,50}\bwest bank\b|\bsettlement communit/i, 'Settlements', 'Israeli towns on land captured in 1967. Most countries call them illegal; Israel disagrees.'],
+  [/\bzionis[mt]/i, 'Zionism', 'Support for a Jewish state in the land of Israel.'],
+  [/\bHamas\b/, 'Hamas', 'A Palestinian armed group and party from Gaza. The U.S. and the EU call it terrorist.'],
+  [/\bHezbollah\b/, 'Hezbollah', 'A Lebanese armed group and party backed by Iran. The U.S. calls it terrorist.'],
+  [/\bHouthis?\b/, 'Houthis', 'An armed group backed by Iran that controls much of northern Yemen.'],
+  [/\bGuant[aá]namo\b/, 'Guantánamo Bay', 'A U.S. naval base in Cuba that also holds a military prison.'],
+  [/\bPentagon\b/, 'Pentagon', 'The headquarters of the U.S. military, and a short name for its Defense Department.'],
+  [/\buranium\b/i, 'Uranium', 'A metal used as fuel in nuclear plants. Concentrated much further (“enriched”), it works in bombs.'],
+  [/\bcease-?fire\b/i, 'Cease-fire', 'An agreement to stop fighting, at least for a time.'],
+  [/\bmilitias?\b/i, 'Militia', 'An armed group that is not a country’s regular army.'],
+  [/^(?!.*\bcoup (for|de)\b).*\bcoups?\b/i, 'Coup', 'Taking over a government by force.'],
+  [/\bsovereignty\b/i, 'Sovereignty', 'A country’s right to make its own decisions.'],
+  [/\basylum\b/i, 'Asylum', 'Protection for people who would be persecuted if they went back to their own country.'],
+  [/\bmidterms?\b(?! (exam|grade|paper))/i, 'Midterms', 'Elections for lawmakers halfway through a president’s term.'],
+  [/\b(republican|democratic|GOP) trifecta\b/i, 'Trifecta', 'One party holding the top job (president or governor) and both houses that make the laws.'],
+  [/\bGOP\b/, 'GOP', 'Another name for the Republican Party.'],
+  [/\bgovernment shutdown\b|\b(avert|avoid|end|partial|federal|longest) (an? |the )?shutdown\b|\bshutdown (deadline|looms|fight|talks)\b/i, 'Shutdown', 'Part of the government closes because Congress has not approved the money for it.'],
+  [/\bdebt (ceiling|limit)\b/i, 'Debt ceiling', 'The most the U.S. government may borrow. Only Congress can raise it.'],
+  [/\b(budget|federal) deficit\b/i, 'Deficit', 'How much more a government spends in a year than it collects.'],
+  [/\bfilibuster/i, 'Filibuster', 'A way for a minority of senators to keep a bill from coming to a vote.'],
+  [/\bexecutive orders?\b/i, 'Executive order', 'An order a president or governor signs without a vote by lawmakers.'],
+  [/\bveto(es|ed)?\b/i, 'Veto', 'The power to block a decision that others have approved.'],
+  [/\bimpeach/i, 'Impeachment', 'A formal accusation by lawmakers. It can end with the official removed.'],
+  [/\b(gerrymander|redistrict)/i, 'Redistricting', 'Redrawing the map of voting areas, which can help one party win more seats.'],
+  [/\bincumbents?\b(?! (up)?on\b)/i, 'Incumbent', 'The person or company that holds the position now.'],
+  [/\bindict(ed|ments?|s|ing)\b/i, 'Indictment', 'A formal criminal charge. It does not mean the person is guilty.'],
+  [/\binjunctions?\b/i, 'Injunction', 'A judge’s order to stop something, at least for now.'],
+  [/\bplea (deal|agreement|bargain)s?\b|\bplead(s|ed|ing)? guilty\b|\bguilty pleas?\b/i, 'Guilty plea', 'Admitting a crime in court, often in exchange for a lighter sentence.'],
+  [/\bclass[- ]actions?\b/i, 'Class action', 'One lawsuit on behalf of many people with the same complaint.'],
+  [/\bsettl(es?|ed|ing) .{0,40}\b(lawsuits?|suits?|cases?|claims|charges|allegations)\b|\bsettl(es?|ed|ing) with .{0,40}\b(for \$|over )|\b(legal|[bm]illion|class-action|proposed|reach(es|ed)?( an?)?) settlement\b/i, 'Settlement', 'Ending a lawsuit with an agreement, often a payment, instead of a trial.'],
+  [/\bsubpoena/i, 'Subpoena', 'A legal order to testify or hand over documents.'],
+  [/\bextradit/i, 'Extradition', 'Sending someone to the country or state where they face charges.'],
+  [/\bappeals? (court|panel|judge)|\bcourts? of appeals?\b|\bappeal(s|ed|ing)? (the |a |his |her |its |their )?(decision|ruling|verdict|conviction|sentence)\b/i, 'Appeal', 'Asking a higher court to change a decision.'],
+  [/\bSupreme Court\b/, 'Supreme Court', 'The highest court. Others have to follow its decisions.'],
+  [/\bpardon(s|ed)?\b/i, 'Pardon', 'When a president or governor cancels the punishment for a crime.'],
+  [/\bclinical trials?\b|\b(late|mid|early)-stage (trial|study)\b|\bphase (1|2|3|I{1,3}) (trial|study)\b/i, 'Clinical trial', 'Testing a medicine on volunteers to see if it is safe and works.'],
+  [/\bmeasles\b/i, 'Measles', 'A disease that spreads very easily. A vaccine prevents it.'],
+  [/\bMERS\b/, 'MERS', 'A serious lung disease caused by a virus from the same family as Covid.'],
+  [/\bRSV\b/, 'RSV', 'A common virus. It feels like a cold, but it can be serious for babies and older people.'],
+  [/\bcarbon monoxide\b/i, 'Carbon monoxide', 'A poisonous gas that you can’t see or smell.'],
+  [/\bregulators?\b/i, 'Regulator', 'An official body that sets the rules for an industry and checks that they are followed.'],
+  [/\binflation\b/i, 'Inflation', 'How fast prices go up. When it is high, the same money buys less.'],
+];
+const newsNotes = n => { const t = newsTerms(n); return t.length ? `<dl class="nx">${t.map(([, w, x]) => `<div><dt>${esc(w)}</dt><dd>${esc(x)}</dd></div>`).join('')}</dl>` : ''; };
+/** Up to three of those words in a story, the ones in the headline first. */
+function newsTerms(n) {
+  const plain = t => String(t || '').replace(/\b(?:[A-Z]\.){2,}/g, m => m.replace(/\./g, '')), title = plain(n.title), all = title + ' · ' + plain(n.text);
+  const hit = NEWS_WORDS.filter(([re]) => re.test(all));
+  return [...hit.filter(([re]) => re.test(title)), ...hit.filter(([re]) => !re.test(title))].slice(0, 3);
+}
+/** The photo keeps a good size and the explanations stay inside the card: those that don't fit are left out, the last ones first. */
+function fitNews(c) {
+  const x = c.querySelector('.nx'), i = c.querySelector('.npic'); if (!x) return;
+  const over = () => i ? i.clientHeight < (x.children.length > 1 ? 130 : 60) : x.offsetTop + x.offsetHeight > c.clientHeight - 12;
+  while (x.children.length > 1 && over()) x.lastElementChild.remove();
+  if (!i && over()) c.classList.add('tight');   // a very long headline: smaller text before losing the last explanation
+  if (over()) x.remove();
+}
 const newsUrl = n => /^https:\/\//i.test(n.url || '') ? n.url : 'https://finance.yahoo.com/';
 function newsAgo(n) {
   if (!n.at) return n.ago || '';
@@ -1066,12 +1249,12 @@ function viewNews() {
   const head = d.items.length ? `<div class="nwhead"><span>${dayLabel(d.date)}</span><b>${left.length ? `${d.items.length - left.length + 1} of ${d.items.length}` : 'All read'}</b></div>
     <div class="nwprog" aria-hidden="true">${d.items.map(n => `<i class="${st.done.includes(n.id) ? 'on' : ''}"></i>`).join('')}</div>` : '';
   const savedList = saved.length ? `<h2>Saved</h2><div class="list">${saved.map(n => `<div class="item">
-      <div class="grow"><a class="open" href="${esc(newsUrl(n))}" target="_blank" rel="noopener">${esc(n.title)}</a><div class="s"><span class="${n.held ? 'acc' : ''}">${esc(n.ticker)}</span> · ${esc(n.src)}</div></div>
+      <div class="grow"><a class="open" href="${esc(newsUrl(n))}" target="_blank" rel="noopener">${esc(n.title)}</a><div class="s"><span class="${n.held ? 'acc' : ''}">${esc(n.ticker)}</span> · ${esc(n.src)}</div></div>${newsImg(n)}
       <button class="iconbtn" style="z-index:1" onclick="dropNews(${js(n.id)})" aria-label="Remove from saved: ${esc(n.title)}">${ico('close')}</button></div>`).join('')}</div>` : '';
   if (!left.length) return head + `<div class="card empty"><div class="ct">${d.items.length ? 'You’re up to date' : 'No stories yet'}</div>${newsOld(d) ? 'No newer stories yet. The app looks again when you open it.' : d.items.length ? 'New stories arrive tomorrow.' : 'The app looks again when you open it.'}
     ${d.items.length ? `<br><button class="mini" onclick="newsReset()">Read again</button>` : ''}</div>` + savedList;
-  const cards = left.slice(0, 3).map((n, i) => i ? `<div class="ncard" aria-hidden="true" style="z-index:${10 - i};transform:translateY(${i * 12}px) scale(${1 - i * 0.04});pointer-events:none"></div>` : `<article class="ncard" data-id="${esc(n.id)}" style="z-index:10">
-      <div class="src">${newsMeta(n)}</div><h2>${esc(n.title)}</h2><p>${esc(n.text)}</p>
+  const cards = left.slice(0, 3).map((n, i) => i ? `<div class="ncard" aria-hidden="true" style="z-index:${10 - i};transform-origin:50% 100%;transform:translateY(${i * 6}px) scale(${1 - i * 0.04});pointer-events:none"></div>` : `<article class="ncard${newsImg(n, 1) && ' pic'}" data-id="${esc(n.id)}" style="z-index:10">
+      ${newsImg(n, 1)}<div class="src">${newsMeta(n)}</div><h2>${esc(n.title)}</h2>${n.text ? `<p>${esc(n.text)}</p>` : ''}${newsNotes(n)}
       <span class="stamp keep" aria-hidden="true">Save</span><span class="stamp skip" aria-hidden="true">Skip</span></article>`).reverse().join('');
   return head + `<div class="stack">${cards}</div>
     <div class="nact"><button onclick="newsAct('skip')" aria-label="Skip">${ico('close', 2.4)}</button><button class="read" onclick="newsOpen()" aria-label="Read the article">${ico('out', 2.2)}</button><button class="keep" onclick="newsAct('keep')" aria-label="Save for later">${ico('save', 2.2)}</button></div>
@@ -1081,7 +1264,7 @@ function newsTop() { return document.querySelector('.stack .ncard:last-child'); 
 const newsById = id => newsData().items.find(n => n.id === id);
 function newsOpen() { const c = newsTop(), n = c && newsById(c.dataset.id); if (n) window.open(newsUrl(n), '_blank', 'noopener'); }
 /** Saved stories are kept whole, whatever the day, until you remove them (the last 30). */
-function keepNews(n) { UI.saved = [{ id: n.id, url: newsUrl(n), title: n.title, src: n.src, ticker: n.ticker, held: newsHeld(n), at: now() }, ...(UI.saved || []).filter(x => x.id !== n.id)].slice(0, 30); }
+function keepNews(n) { UI.saved = [{ id: n.id, url: newsUrl(n), title: n.title, src: n.src, img: n.img, ticker: n.ticker, held: newsHeld(n), at: now() }, ...(UI.saved || []).filter(x => x.id !== n.id)].slice(0, 30); }
 function dropNews(id) {
   const old = UI.saved; UI.saved = old.filter(n => n.id !== id); save(LS.ui, UI); render();
   toast('Removed', () => { UI.saved = old; save(LS.ui, UI); render(); });
@@ -1096,7 +1279,9 @@ function newsAct(kind) {
 }
 function newsReset() { newsState().done = []; save(LS.ui, UI); render(); }
 function bindSwipe() {
-  const c = newsTop(); if (!c) return; let x0 = null, y0 = 0, dx = 0, moved = false;
+  const c = newsTop(); if (!c) return; fitNews(c);
+  const next = newsLeft()[1]; if (next && newsImg(next, 1)) Object.assign(new Image(), { crossOrigin: 'anonymous', referrerPolicy: 'no-referrer', src: newsPhoto(next.img, 1) });   // the next photo is ready when you swipe
+  let x0 = null, y0 = 0, dx = 0, moved = false;
   c.addEventListener('pointerdown', e => { if (e.button !== 0 || c.dataset.gone) return; x0 = e.clientX; y0 = e.clientY; dx = 0; moved = false; c.classList.add('drag'); c.setPointerCapture(e.pointerId); });
   c.addEventListener('pointermove', e => { if (x0 == null) return; dx = e.clientX - x0;
     if (Math.abs(dx) > 6 || Math.abs(e.clientY - y0) > 6) moved = true;
