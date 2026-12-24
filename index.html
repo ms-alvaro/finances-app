@@ -281,9 +281,10 @@ h2 .link{text-decoration:none;display:inline-flex;align-items:center;gap:4px}h2 
 /* the day and the chosen range */
 .ret{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 22px;margin-top:6px;font-size:12px;font-weight:500;color:var(--muted)}
 .ret>div{display:grid;gap:3px;justify-items:center}
-.vsw{position:absolute;top:-4px;right:-4px;height:26px;padding:0 9px;border:0;border-radius:var(--rc);background:none;box-shadow:inset 0 0 0 1px var(--line);font-size:12px;font-weight:600;color:var(--muted)}
+.vsw{position:absolute;top:-4px;right:-4px;height:26px;padding:0 9px;border:0;border-radius:var(--rc);background:none;box-shadow:inset 0 0 0 1px var(--line);font-size:12px;font-weight:600;color:var(--muted);touch-action:manipulation}   /* tapped twice in a row, the phone doesn't zoom in */
 .vsw::after{content:"";position:absolute;inset:-9px -4px}
-.vsw.on{background:var(--chip);box-shadow:none;color:var(--text)}
+.vsw[aria-pressed=true]{background:var(--chip);box-shadow:none;color:var(--text)}
+.card:has(.vsw[aria-pressed=false]) .wd{visibility:hidden}   /* taken away, it keeps its place: nothing else moves */
 .ranges{display:flex;gap:2px;margin-top:8px}
 .ranges button{position:relative;flex:1;border:0;background:none;height:28px;border-radius:var(--rc);font-size:12px;font-weight:600;color:var(--muted)}
 .ranges button::after{content:"";position:absolute;inset:-6px 0}
@@ -606,7 +607,7 @@ function put(tab, row, opts = {}) {
 function persist() { save(LS.db, DB); save(LS.dirty, DIRTY); updateSyncBadge(); }
 const dirtyCount = () => Object.values(DIRTY).reduce((s, o) => s + Object.keys(o).length, 0);
 
-const APP_VERSION = '2026.12.24-2';   // súbela junto con la caché de sw.js en cada versión
+const APP_VERSION = '2026.12.24-3';   // súbela junto con la caché de sw.js en cada versión
 /* ------------------------------------------------------------------ sincronización */
 let syncing = false, again = false, syncTimer = null;   // again: asked for while another one was running
 function scheduleSync(ms = 2500) { clearTimeout(syncTimer); syncTimer = setTimeout(() => syncNow(false), ms); }
@@ -826,7 +827,7 @@ const nyDay = t => new Date(t).toLocaleDateString('en-CA', { timeZone: 'America/
 const addDays = (d, n) => dayOf(Date.parse(d + 'T12:00') + n * 864e5);
 function loadWorld(from = worldFrom) {
   worldFrom = from;
-  if (UI.noWorld || !from || !navigator.onLine || Date.now() - worldTry < 6e5) return worldAsk;   // every 10 minutes at most, also when it fails
+  if (!from || !navigator.onLine || Date.now() - worldTry < 6e5) return worldAsk;   // every 10 minutes at most, also when it fails
   worldTry = Date.now();
   return worldAsk = askWorld(from).finally(() => worldAsk = null);
 }
@@ -845,19 +846,23 @@ async function askWorld(from) {
       WORLD = { p, from: since, day: today() }; show();
     }
   } catch {}
-  if (WORLD.day && !UI.noWorld) try {   // the last close reaches the quote some hours before the list
+  if (WORLD.day) try {   // the last close reaches the quote some hours before the list
     const q = (await get(`https://quote.cnbc.com/quote-html-webservice/restQuote/symbolType/symbol?symbols=${IDX}&requestMethod=itv&noform=1&partnerId=2&fund=1&exthrs=1&output=json`)).FormattedQuoteResult.FormattedQuote[0];
     const d = nyDay(Date.parse(String(q.last_time).replace(/([+-]\d\d)(\d\d)$/, '$1:$2'))), v = num(String(q.last).replace(/,/g, ''));
     if (isDate(d) && v > 0 && WORLD.p[d] !== v) { WORLD.p[d] = v; show(); }
   } catch {}
 }
-/** The "vs World" button. It is on when the comparison is on the chart; taken away, the site isn't asked for prices either. */
-async function worldToggle() {
-  UI.noWorld = !!HERO.wd; save(LS.ui, UI);
-  if (UI.noWorld) return render();
-  if (WORLD.day !== today() && !worldAsk) worldTry = 0;   // today's aren't here: ask now
-  const asked = loadWorld(); render(); await asked;
-  if (!UI.noWorld && UI.tab === 'portfolio' && !HERO.wd) toast(WORLD.day === today() ? 'No world index prices for these dates' : 'World index prices aren’t available right now');
+/** The "vs World" button: it only shows or hides the line and its figure. Nothing is drawn again, so the chart keeps its scale. */
+async function worldToggle(b) {
+  UI.noWorld = b.getAttribute('aria-pressed') === 'true'; save(LS.ui, UI);   // what is on screen: another tab may have changed the setting
+  if (HERO.wd) {
+    b.setAttribute('aria-pressed', !UI.noWorld);
+    const day = document.getElementById('scrubG').dataset.on; if (day) scrub({ clientX: +day });   // the day being read stays, with its figures up to date
+    return;
+  }
+  if (WORLD.day !== today() && !worldAsk) worldTry = 0;   // no line to show: ask now
+  await loadWorld();
+  if (UI.tab === 'portfolio' && !HERO.wd) toast(WORLD.day === today() ? 'No world index prices for these dates' : 'World index prices aren’t available right now');
 }
 /** The points of the chart, had everything been in the world index since the first one: its value that day, plus each later
    deposit on its day. Between two monthly rows the day isn't known: the average price of those days. Both sides at the close of
@@ -1630,10 +1635,10 @@ function heroChart(S) {
   const sel = R.find(r => r.k === UI.range && r.ok) || R.find(r => r.k === '1Y' && r.ok && !UI.range) || R.at(-1);
   const P = sel.pts, n = P.length, isLive = !!P[n - 1].live;
   loadWorld(S[0].date);
-  const wd = UI.noWorld ? null : worldSeries(P), e = wd ? wd.length - 1 : 0, vs = wd ? rnd(P[e].value - wd[e], 0) : 0, old = wd && P[e].date < addDays(today(), -6);   // e: the last day with both
+  const wd = worldSeries(P), e = wd ? wd.length - 1 : 0, vs = wd ? rnd(P[e].value - wd[e], 0) : 0, old = wd && P[e].date < addDays(today(), -6);   // e: the last day with both
   const xs = P.map(h => h.value), ap = P.map(h => h.contributed), hasAp = ap.every(v => v > 0);
   const W = chartW(), pw = W - 5, top = 6, plotH = 116, bot = top + plotH;   // no scale at the side: touch the line to read any day
-  // next to it, the same money in the world index; without that, the money deposited, while it leaves the value line enough height to be read
+  // next to it, the same money in the world index (the scale leaves room for it also when it is hidden); without that, the money deposited, while it leaves the value line enough height to be read
   const vr = Math.max(...xs) - Math.min(...xs), showAp = hasAp && !wd && vr >= .35 * (Math.max(...xs, ...ap) - Math.min(...xs, ...ap)), all = [...xs, ...(showAp ? ap : []), ...(wd || [])];
   const lo = Math.min(...all), hi = Math.max(...all), put$ = hasAp ? ap[n - 1] - ap[0] : 0;
   // x by date (month-ends are evenly spaced; the live point sits where today is)
@@ -1648,20 +1653,20 @@ function heroChart(S) {
     + (n >= 3 && X(mid) > 90 && pw - X(mid) > 90 ? `<text x="${X(mid).toFixed(1)}" y="${ly}" text-anchor="middle" fill="var(--muted)">${fx(P[mid].date)}</text>` : '')
     + `<text x="${pw}" y="${ly}" text-anchor="end" fill="var(--muted)">${endL}</text>`;
   const rr = rangeReturn(P, sel.all), col = rnd(rr.gain, 0) < 0 ? 'var(--neg)' : 'var(--pos)';   // the same colour as its figure
-  const label = `Portfolio value, ${sel.l.toLowerCase()}: from ${fmt$(xs[0])} in ${monthShort(P[0].date)} to ${fmt$(xs[n - 1])} ${isLive ? 'today' : 'in ' + monthShort(P[n - 1].date)}${hasAp ? `; deposited ${fmt$(ap[n - 1])}` : ''}${wd ? `; on ${fmtMD(P[e].date)} the same money in the world index was ${fmt$(wd[e])}` : ''}`;
+  const label = `Portfolio value, ${sel.l.toLowerCase()}: from ${fmt$(xs[0])} in ${monthShort(P[0].date)} to ${fmt$(xs[n - 1])} ${isLive ? 'today' : 'in ' + monthShort(P[n - 1].date)}${hasAp ? `; deposited ${fmt$(ap[n - 1])}` : ''}`;
   HERO = { P, xs: P.map((h, i) => X(i)), ys: xs.map(Y), top, bot, hasAp, wd };
   const svg = `<svg class="chart" id="hero" width="${W}" height="${bot + 20}" viewBox="0 0 ${W} ${bot + 20}" role="img" aria-label="${esc(label)}" style="touch-action:pan-y"
       onpointerdown="scrub(event)" onpointermove="scrub(event)" onpointerleave="if(event.pointerType==='mouse')scrub(null)" onpointercancel="scrub(null)">
     <defs><linearGradient id="hg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".22"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>
     <path d="${line(xs)} L${X(n - 1).toFixed(1)} ${bot} L0 ${bot} Z" fill="url(#hg)"/>
     ${showAp ? `<path d="${line(ap)}" fill="none" stroke="var(--muted)" stroke-width="1.25" stroke-dasharray="3 3"/>` : ''}
-    ${wd ? `<path d="${line(wd)}" fill="none" stroke="var(--muted)" stroke-width="1.25" stroke-linejoin="round"/>` : ''}
+    ${wd ? `<path class="wd" d="${line(wd)}" fill="none" stroke="var(--muted)" stroke-width="1.25" stroke-linejoin="round"/>` : ''}
     <path d="${line(xs)}" fill="none" stroke="${col}" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
     ${endDot(X(n - 1), Y(xs[n - 1]), col)}${xl}
     <g id="scrubG" style="display:none" pointer-events="none"><path d="" stroke="var(--text)" stroke-width="1" opacity=".35"/><circle r="4" fill="${col}" stroke="var(--card)" stroke-width="1.5"/></g>
     <rect x="0" y="0" width="${pw}" height="${bot}" fill="transparent"/></svg>`;
-  return { sel, rr, vsw: hasAp ? `<button class="vsw${wd ? ' on' : ''}" aria-pressed="${!!wd}" aria-label="Compare with the world index" onclick="worldToggle()">vs World</button>` : '', body: `${svg}
-    <div class="legend" id="heroLeg" aria-live="polite">${wd ? `<span><i class="ln wd"></i>World index: <b class="${cls(vs)}">${old ? '' : 'you’re '}${vs ? `${abs$(vs, 0)} ${vs > 0 ? 'ahead' : 'behind'}` : 'level'}${old ? ` on ${fmtMD(P[e].date)}` : ''}</b></span>${put$ >= 1 && !old ? `<span class="put">${fmt$(sel.all ? ap[n - 1] : put$)} deposited</span>` : ''}` : showAp || (sel.all && hasAp) ? `<span>${showAp ? '<i class="ln"></i>' : ''}Deposited ${fmt$(ap[n - 1])}, not counted as gain</span>` : put$ >= 1 ? `<span>You deposited ${fmt$(put$)}, not counted as gain</span>` : '<span>Touch the line to see any day</span>'}</div>
+  return { sel, rr, vsw: hasAp ? `<button class="vsw" aria-pressed="${!!wd && !UI.noWorld}" aria-label="Compare with the world index" onclick="worldToggle(this)">vs World</button>` : '', body: `${svg}
+    <div class="legend" id="heroLeg" aria-live="polite">${wd ? `<span class="wd"><i class="ln wd"></i>World index: <b class="${cls(vs)}">${old ? '' : 'you’re '}${vs ? `${abs$(vs, 0)} ${vs > 0 ? 'ahead' : 'behind'}` : 'level'}${old ? ` on ${fmtMD(P[e].date)}` : ''}</b></span>${put$ >= 1 && !old ? `<span class="put">${fmt$(sel.all ? ap[n - 1] : put$)} deposited</span>` : ''}` : showAp || (sel.all && hasAp) ? `<span>${showAp ? '<i class="ln"></i>' : ''}Deposited ${fmt$(ap[n - 1])}, not counted as gain</span>` : put$ >= 1 ? `<span>You deposited ${fmt$(put$)}, not counted as gain</span>` : '<span>Touch the line to see any day</span>'}</div>
     <div class="ranges" role="group" aria-label="Chart range">${R.map(r => `<button class="${r === sel ? 'on' : ''}" aria-pressed="${r === sel}" ${r.ok ? '' : 'disabled'} aria-label="${r.l}${r.ok ? '' : ' (not enough data)'}" onclick="UI.range='${r.k}';save(LS.ui,UI);render()">${r.k}</button>`).join('')}</div>` };
 }
 /** Touch / hover on the portfolio chart: nearest point by x → date, value and deposits under the chart. */
@@ -1674,12 +1679,12 @@ function scrub(e) {
   const r = svg.getBoundingClientRect(), x = e.clientX - r.left;
   let i = 0; HERO.xs.forEach((v, k) => { if (Math.abs(v - x) < Math.abs(HERO.xs[i] - x)) i = k; });
   const h = HERO.P[i], px = HERO.xs[i].toFixed(1), py = HERO.ys[i].toFixed(1);
-  g.style.display = ''; g.dataset.on = '1';
+  g.style.display = ''; g.dataset.on = e.clientX;
   g.querySelector('path').setAttribute('d', `M${px} ${HERO.top}V${HERO.bot}`);
   const c = g.querySelector('circle'); c.setAttribute('cx', px); c.setAttribute('cy', py);
-  leg.innerHTML = `<b style="color:var(--text)">${h.live ? 'Today' : `${fmtMD(h.date)}, ${h.date.slice(0, 4)}`}</b><span>Value <b style="color:var(--text)">${fmt$(h.value)}</b></span>${HERO.wd ? (HERO.wd[i] ? `<span>World ${fmt$(HERO.wd[i])}</span>` : '') : HERO.hasAp ? `<span>Deposited ${fmt$(h.contributed)}</span>` : ''}`;
+  leg.innerHTML = `<b style="color:var(--text)">${h.live ? 'Today' : `${fmtMD(h.date)}, ${h.date.slice(0, 4)}`}</b><span>Value <b style="color:var(--text)">${fmt$(h.value)}</b></span>${HERO.wd && !UI.noWorld ? (HERO.wd[i] ? `<span>World ${fmt$(HERO.wd[i])}</span>` : '') : HERO.hasAp ? `<span>Deposited ${fmt$(h.contributed)}</span>` : ''}`;
 }
-document.addEventListener('pointerdown', e => { if (!e.target.closest('#hero')) scrub(null); });   // a tap elsewhere puts the legend back
+document.addEventListener('pointerdown', e => { if (!e.target.closest('#hero,.vsw')) scrub(null); });   // a tap elsewhere puts the legend back
 
 const fromBot = r => !!r.source && r.source !== 'app';
 function editPos(id) {
