@@ -52,6 +52,7 @@
   --fab-shadow:0 4px 12px rgba(0,0,0,.4);--seg-on:#2A2F37}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{background:var(--top)}
+body{overflow-x:clip}   /* a screen sliding out doesn't widen the page */
 html,body{margin:0;color:var(--text);font:15px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
 /* an open sheet holds the page still */
 html:has(#sheet.on){overflow:hidden}
@@ -97,7 +98,7 @@ nav button.on{color:var(--acc-tx)}
 .card{background:var(--card);border-radius:var(--r);padding:14px;margin:8px 0}
 .big{font-size:28px;font-weight:700;letter-spacing:-.025em;line-height:1.15;margin:2px 0}
 /* the main figure of a card goes centred, with a small currency sign */
-.hero{text-align:center}
+.hero{position:relative;text-align:center}
 .hero .big{font-size:32px;line-height:1.12;margin:2px 0 3px}
 .cur{font-size:.6em;font-weight:600;vertical-align:.42em;margin-right:1px;letter-spacing:0}
 .hero .sub{font-size:13px;color:var(--muted);line-height:18px}
@@ -280,6 +281,9 @@ h2 .link{text-decoration:none;display:inline-flex;align-items:center;gap:4px}h2 
 /* the day and the chosen range */
 .ret{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 22px;margin-top:6px;font-size:12px;font-weight:500;color:var(--muted)}
 .ret>div{display:grid;gap:3px;justify-items:center}
+.vsw{position:absolute;top:-4px;right:-4px;height:26px;padding:0 9px;border:0;border-radius:var(--rc);background:none;box-shadow:inset 0 0 0 1px var(--line);font-size:12px;font-weight:600;color:var(--muted)}
+.vsw::after{content:"";position:absolute;inset:-9px -4px}
+.vsw.on{background:var(--chip);box-shadow:none;color:var(--text)}
 .ranges{display:flex;gap:2px;margin-top:8px}
 .ranges button{position:relative;flex:1;border:0;background:none;height:28px;border-radius:var(--rc);font-size:12px;font-weight:600;color:var(--muted)}
 .ranges button::after{content:"";position:absolute;inset:-6px 0}
@@ -287,6 +291,8 @@ h2 .link{text-decoration:none;display:inline-flex;align-items:center;gap:4px}h2 
 .ranges button:disabled{opacity:.35;cursor:not-allowed}
 .legend{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:12px;color:var(--muted);margin-top:4px;font-weight:500;align-items:center}
 .legend .ln{display:inline-block;width:14px;border-top:1.5px dashed var(--muted);vertical-align:3px;margin-right:5px}
+.legend .ln.wd{border-top-style:solid}.legend b[class]{font-weight:600}.legend .put{margin-left:auto}
+.legend:has(.wd){height:17px;overflow:hidden}   /* the deposits only when they fit on the line */
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,5.5em),1fr));padding:10px 0}
 .kpis>*{padding:2px 12px;min-width:0;border:0;background:none;text-align:left;font:inherit;color:inherit}
 .kpis>*:first-child{padding-left:14px}
@@ -366,7 +372,7 @@ const VERSION = '1.0';
 /* Shared with the bot through the Google Sheet (apps-script/schema_en.json). Everything stored and
    sent is English; older versions stored Spanish names, moved once by migrateStorage() below. */
 const TABS = ['transactions', 'reimbursements', 'positions', 'settings', 'history'];
-const LS = { db: 'fin.db', dirty: 'fin.dirty', cfg: 'fin.cfg', quotes: 'fin.quotes', news: 'fin.news', ui: 'fin.ui', lastPayment: 'fin.lastPayment', backup: 'fin.backup.es', banks: 'fin.banks' };
+const LS = { db: 'fin.db', dirty: 'fin.dirty', cfg: 'fin.cfg', quotes: 'fin.quotes', news: 'fin.news', ui: 'fin.ui', lastPayment: 'fin.lastPayment', backup: 'fin.backup.es', banks: 'fin.banks', world: 'fin.world' };
 const LS_THEME = 'fin.theme';   // kept by "Erase data on this device"
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 let gone = false;                // this device was just erased: a sync that was running must not write it back
@@ -600,7 +606,7 @@ function put(tab, row, opts = {}) {
 function persist() { save(LS.db, DB); save(LS.dirty, DIRTY); updateSyncBadge(); }
 const dirtyCount = () => Object.values(DIRTY).reduce((s, o) => s + Object.keys(o).length, 0);
 
-const APP_VERSION = '2026.12.24-1';   // súbela junto con la caché de sw.js en cada versión
+const APP_VERSION = '2026.12.24-2';   // súbela junto con la caché de sw.js en cada versión
 /* ------------------------------------------------------------------ sincronización */
 let syncing = false, again = false, syncTimer = null;   // again: asked for while another one was running
 function scheduleSync(ms = 2500) { clearTimeout(syncTimer); syncTimer = setTimeout(() => syncNow(false), ms); }
@@ -680,7 +686,7 @@ document.addEventListener('visibilitychange', () => {
       if (UI.month === shownDay.slice(0, 7)) UI.month = '';
       shownDay = today(); render();
     }
-    openBanks(); refreshQuotes(false);
+    openBanks(); refreshQuotes(false); loadWorld();
   }
 });
 /* ---- the banks. On opening the app, the sheet asks Plaid what is new (apps-script/Plaid.gs): no server, no bot.
@@ -727,7 +733,7 @@ window.addEventListener('storage', e => {
     if (e.newValue === null) { gone = true; return location.reload(); }   // erased in the other one
     CFG = load(LS.cfg, CFG); return updateSyncBadge();
   }
-  if (e.key === LS.ui) { const u = load(LS.ui, null); if (u) { UI.saved = u.saved; UI.news = u.news; } return; }
+  if (e.key === LS.ui) { const u = load(LS.ui, null); if (u) { UI.saved = u.saved; UI.news = u.news; UI.noWorld = u.noWorld; } return; }
   if (e.key !== LS.db && e.key !== LS.dirty) return;
   dbSeen++; DB = load(LS.db, DB); TABS.forEach(t => DB[t] = DB[t] || {}); DIRTY = load(LS.dirty, {}); render();
 });
@@ -753,7 +759,7 @@ async function freshen() {
 }
 /** On opening the app or coming back to it: the sheet first, what is new in it, and then the banks. */
 async function openBanks() { cameAt = Date.now(); await freshen(); reviewNew(); askBanks(); }
-setInterval(() => { if (document.visibilityState === 'visible') { syncNow(false); refreshQuotes(false); } }, 120000);
+setInterval(() => { if (document.visibilityState === 'visible') { syncNow(false); refreshQuotes(false); loadWorld(); } }, 120000);
 
 /** Header badge: what is wrong, in words, and how old the data is when it isn't from today. */
 function updateSyncBadge() {
@@ -807,6 +813,70 @@ function priceOf(p) {
   if (q && q.t >= sheetT) return { ...q, pc: q.pc > 0 ? q.pc : q.c, at: q.at || q.t, src: 'Finnhub' };
   if (num(p.price) > 0) return { c: num(p.price), pc: num(p.prev_close) || num(p.price), at: sheetT, src: 'bot' };
   return null;
+}
+
+/* ------------------------------------------------------------------ the world index
+   What the same money would be worth spread over the whole stock market: MSCI ACWI, about 2,500 companies of 47 countries,
+   in dollars and with dividends, one close per day. The data is public, takes no key, and nothing of yours is sent to get it.
+   The closes stay on the phone: offline, or if the site stops answering, the comparison goes on with the ones it has. */
+let WORLD = load(LS.world, {}), worldTry = 0, worldAsk = null;   // p: day -> close
+if (!WORLD.p) WORLD = { p: {} };
+let worldFrom = WORLD.from;   // the first day of your history
+const nyDay = t => new Date(t).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+const addDays = (d, n) => dayOf(Date.parse(d + 'T12:00') + n * 864e5);
+function loadWorld(from = worldFrom) {
+  worldFrom = from;
+  if (UI.noWorld || !from || !navigator.onLine || Date.now() - worldTry < 6e5) return worldAsk;   // every 10 minutes at most, also when it fails
+  worldTry = Date.now();
+  return worldAsk = askWorld(from).finally(() => worldAsk = null);
+}
+async function askWorld(from) {
+  const IDX = '.dMIWD00000NUS', get = async u => (await fetch(u, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: within(20000) })).json();
+  const bars = async k => (await get(`https://ts-api.cnbc.com/harmony/app/charts/${k}.json?symbol=${IDX}`)).barData.priceBars
+    .map(b => [String(b.tradeTime).replace(/^(\d{4})(\d\d)(\d\d).*/, '$1-$2-$3'), num(b.close)]).filter(([d, v]) => isDate(d) && v > 0);
+  const show = () => { save(LS.world, WORLD); if (UI.tab === 'portfolio') render(); };
+  try {   // once a day, the daily closes. What the site calls "1M" is one year of them, "6M" three, and "5Y" ten years by weeks
+    if (WORLD.day !== today() || from < WORLD.from) {
+      const add = WORLD.day > addDays(today(), -300) && from >= WORLD.from, p = add ? { ...WORLD.p } : {}, daily = await bars(add ? '1M' : '6M');
+      let since = from;
+      if (!add && from < daily[0][0]) try { (await bars('5Y')).forEach(([d, v]) => { const f = addDays(d, 5); if (f < daily[0][0]) p[f] = v; }); }   // a week carries its Sunday and its Friday's close
+        catch { since = daily[0][0]; }   // the older ones, on the next try
+      daily.forEach(([d, v]) => p[d] = v);
+      WORLD = { p, from: since, day: today() }; show();
+    }
+  } catch {}
+  if (WORLD.day && !UI.noWorld) try {   // the last close reaches the quote some hours before the list
+    const q = (await get(`https://quote.cnbc.com/quote-html-webservice/restQuote/symbolType/symbol?symbols=${IDX}&requestMethod=itv&noform=1&partnerId=2&fund=1&exthrs=1&output=json`)).FormattedQuoteResult.FormattedQuote[0];
+    const d = nyDay(Date.parse(String(q.last_time).replace(/([+-]\d\d)(\d\d)$/, '$1:$2'))), v = num(String(q.last).replace(/,/g, ''));
+    if (isDate(d) && v > 0 && WORLD.p[d] !== v) { WORLD.p[d] = v; show(); }
+  } catch {}
+}
+/** The "vs World" button. It is on when the comparison is on the chart; taken away, the site isn't asked for prices either. */
+async function worldToggle() {
+  UI.noWorld = !!HERO.wd; save(LS.ui, UI);
+  if (UI.noWorld) return render();
+  if (WORLD.day !== today() && !worldAsk) worldTry = 0;   // today's aren't here: ask now
+  const asked = loadWorld(); render(); await asked;
+  if (!UI.noWorld && UI.tab === 'portfolio' && !HERO.wd) toast(WORLD.day === today() ? 'No world index prices for these dates' : 'World index prices aren’t available right now');
+}
+/** The points of the chart, had everything been in the world index since the first one: its value that day, plus each later
+   deposit on its day. Between two monthly rows the day isn't known: the average price of those days. Both sides at the close of
+   the same day, so today's live point is out (the index, like the funds, has one price a day) and it ends where the closes end.
+   null when it can't be told (no deposits on record, or no closes that old). */
+function worldSeries(P) {
+  const D = Object.keys(WORLD.p).sort(), out = [];
+  if (!D.length || !P.every(h => h.contributed > 0)) return null;
+  let k = 0, units = 0;
+  for (let i = 0; i < P.length; i++) {
+    const d = P[i].date, k0 = k;
+    while (k < D.length && D[k] <= d) k++;
+    if (P[i].live || !k || d > D.at(-1) || D[k - 1] < addDays(d, -6)) break;
+    const px = WORLD.p[D[k - 1]], days = D.slice(k0, k);
+    if (!i) units = P[0].value / px;
+    else units += (P[i].contributed - P[i - 1].contributed) / (days.length ? sumOf(days, x => WORLD.p[x]) / days.length : px);
+    out.push(units * px);
+  }
+  return out.length > 1 ? out : null;
 }
 
 /* ------------------------------------------------------------------ formato */
@@ -951,8 +1021,9 @@ const NAV = [
   ['summary', 'Summary', '<path d="M6 20v-8M12 20V5M18 20v-6"/>'],
   ['news', 'News', '<path d="M5 4h11v16H6a2 2 0 0 1-2-2V5a1 1 0 0 1 1-1z"/><path d="M16 8h3a1 1 0 0 1 1 1v9a2 2 0 0 1-4 0"/><path d="M8 8h5M8 12h5M8 16h3"/>'],
 ];
+const shownTabs = () => NAV.filter(n => n[0] !== 'news' || hasNews()), tabs = () => shownTabs().map(n => n[0]);
 function renderNav() {
-  document.getElementById('nav').innerHTML = NAV.filter(n => n[0] !== 'news' || hasNews()).map(([k, l, svg, sh]) =>
+  document.getElementById('nav').innerHTML = shownTabs().map(([k, l, svg, sh]) =>
     `<button class="${UI.tab === k ? 'on' : ''}" ${UI.tab === k ? 'aria-current="page"' : ''} aria-label="${l}" onclick="go('${k}')">${svgOf(svg)}<span aria-hidden="true">${sh || l}</span></button>`).join('');
 }
 /** Search, filter and category of Transactions: they last while you are in that tab (tapping it again clears them). */
@@ -970,11 +1041,56 @@ function fabClick() {
   else if (UI.tab === 'reimbursements') editReemb(null);
   else editMov(null);
 }
+/* Swiping sideways goes to the next screen or back, like the bar. Not where that gesture already does something: the
+   portfolio chart (reads a day), the rows that scroll sideways and the news cards. */
+let SW = null;
+document.addEventListener('touchstart', e => {
+  swEnd(false);   // a second finger, or a swipe whose end never came
+  const t = e.touches[0], app = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  SW = e.touches.length > 1 || sheetOn() || (window.visualViewport && visualViewport.scale > 1.01) || !(e.target.closest('main,header') || e.target.matches('html,body'))
+    || e.target.closest('#hero,.scroller,.stack,input,textarea,select') || (!app && t.clientX < 24)   // in Safari that edge goes back a page
+    ? null : { x: t.clientX, y: t.clientY, t: e.timeStamp, dx: 0, on: false };
+}, { passive: true });
+document.addEventListener('touchmove', e => {
+  if (!SW) return;
+  if (e.touches.length > 1) return swEnd(false);
+  const dx = e.touches[0].clientX - SW.x, dy = e.touches[0].clientY - SW.y;
+  if (!SW.on) {
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 8) return;
+    if (Math.abs(dx) < 1.4 * Math.abs(dy)) { SW = null; return; }   // it is a scroll
+    SW.on = true; SW.tabs = tabs();
+    document.querySelectorAll('main[inert]').forEach(m => m.remove());   // the slide before this one, if it is still moving
+    document.getElementById('main').getAnimations().forEach(a => a.finish());
+  }
+  if (e.cancelable) e.preventDefault();   // the page doesn't scroll at the same time
+  SW.dx = dx; SW.to = SW.tabs[SW.tabs.indexOf(UI.tab) + (dx < 0 ? 1 : -1)];
+  document.getElementById('main').style.transform = `translateX(${SW.to ? dx : dx / 4}px)`;   // at either end it gives a little, and stays
+}, { passive: false });
+document.addEventListener('touchend', e => swEnd(true, e.timeStamp));
+document.addEventListener('touchcancel', () => swEnd(false));
+function swEnd(ok, t) {
+  const s = SW; SW = null;
+  if (!s || !s.on) return;
+  const main = document.getElementById('main'), W = innerWidth, far = Math.abs(s.dx), calm$ = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const slide = (el, a, b, done) => { const m = calm$ || !el.animate ? null : el.animate([{ transform: `translateX(${a}px)` }, { transform: `translateX(${b}px)` }], { duration: 220, easing: 'cubic-bezier(.2,.7,.3,1)' }); if (done) m ? m.onfinish = m.oncancel = done : done(); };
+  main.style.transform = '';
+  if (!ok || !s.to || !(far > W * .28 || (far > 30 && far / (t - s.t) > .35))) { if (s.late) render(); return slide(main, s.to ? s.dx : s.dx / 4, 0); }
+  const r = main.getBoundingClientRect(), old = main.cloneNode(true), side = s.dx < 0 ? W : -W;
+  old.id = ''; old.inert = true; old.setAttribute('aria-hidden', 'true');
+  Object.assign(old.style, { position: 'fixed', top: r.top + 'px', left: r.left + 'px', width: r.width + 'px', margin: 0, boxSizing: 'border-box', pointerEvents: 'none' });
+  main.after(old);
+  const y = e => e.lastElementChild ? e.lastElementChild.getBoundingClientRect().top : 0;
+  old.style.top = r.top + y(main) - y(old) + 'px';   // the margin of the first card counts differently in a fixed box
+  const rows = main.querySelectorAll('.scroller'); old.querySelectorAll('.scroller').forEach((e, i) => e.scrollLeft = rows[i].scrollLeft);
+  go(s.to);
+  slide(old, s.dx, -side, () => old.remove()); slide(main, side + s.dx, 0);
+}
 let newsWait = false;   // a redraw that arrived while a news card was being dragged
 function render() {
   if (UI.tab === 'news' && !hasNews()) UI.tab = 'summary';
   const $ = id => document.getElementById(id), main = $('main'), same = main.dataset.tab === UI.tab, a = document.activeElement;
   if (same && main.querySelector('.ncard.drag')) { newsWait = true; return; }
+  if (SW && SW.on) { SW.late = true; return; }   // drawing now would take away what the finger is on, and the swipe would never end
   const box = a && a.closest('#nav,#hx,#main'), oc = box && a.getAttribute('onclick');   // the focus goes back to the same control
   renderNav(); updateSyncBadge();
   $('title').textContent = NAV.find(n => n[0] === UI.tab)[1];
@@ -1431,7 +1547,7 @@ function viewCartera() {
       : byDep ? cell('All time', allR.gain, allR.pct, 1) : cell('On cost', value - coste, coste ? (value / coste - 1) * 100 : null, 1));
   return `
   <div class="card">
-    <div class="hero"><div class="lbl">Portfolio value</div>
+    <div class="hero">${hc.vsw || ''}<div class="lbl">Portfolio value</div>
     <div class="big">${big$(value)}</div>
     <div class="ret">${strip}</div></div>
     ${hc.body}
@@ -1513,10 +1629,12 @@ function heroChart(S) {
   const R = RANGES.map(([k, l, mo]) => ({ k, l, all: !mo, ...histRange(S, mo) }));
   const sel = R.find(r => r.k === UI.range && r.ok) || R.find(r => r.k === '1Y' && r.ok && !UI.range) || R.at(-1);
   const P = sel.pts, n = P.length, isLive = !!P[n - 1].live;
+  loadWorld(S[0].date);
+  const wd = UI.noWorld ? null : worldSeries(P), e = wd ? wd.length - 1 : 0, vs = wd ? rnd(P[e].value - wd[e], 0) : 0, old = wd && P[e].date < addDays(today(), -6);   // e: the last day with both
   const xs = P.map(h => h.value), ap = P.map(h => h.contributed), hasAp = ap.every(v => v > 0);
   const W = chartW(), pw = W - 5, top = 6, plotH = 116, bot = top + plotH;   // no scale at the side: touch the line to read any day
-  // the money deposited goes with it only while it leaves the value line enough height to be read
-  const vr = Math.max(...xs) - Math.min(...xs), showAp = hasAp && vr >= .35 * (Math.max(...xs, ...ap) - Math.min(...xs, ...ap)), all = showAp ? [...xs, ...ap] : xs;
+  // next to it, the same money in the world index; without that, the money deposited, while it leaves the value line enough height to be read
+  const vr = Math.max(...xs) - Math.min(...xs), showAp = hasAp && !wd && vr >= .35 * (Math.max(...xs, ...ap) - Math.min(...xs, ...ap)), all = [...xs, ...(showAp ? ap : []), ...(wd || [])];
   const lo = Math.min(...all), hi = Math.max(...all), put$ = hasAp ? ap[n - 1] - ap[0] : 0;
   // x by date (month-ends are evenly spaced; the live point sits where today is)
   const t0 = Date.parse(P[0].date), t1 = Date.parse(P[n - 1].date);
@@ -1530,19 +1648,20 @@ function heroChart(S) {
     + (n >= 3 && X(mid) > 90 && pw - X(mid) > 90 ? `<text x="${X(mid).toFixed(1)}" y="${ly}" text-anchor="middle" fill="var(--muted)">${fx(P[mid].date)}</text>` : '')
     + `<text x="${pw}" y="${ly}" text-anchor="end" fill="var(--muted)">${endL}</text>`;
   const rr = rangeReturn(P, sel.all), col = rnd(rr.gain, 0) < 0 ? 'var(--neg)' : 'var(--pos)';   // the same colour as its figure
-  const label = `Portfolio value, ${sel.l.toLowerCase()}: from ${fmt$(xs[0])} in ${monthShort(P[0].date)} to ${fmt$(xs[n - 1])} ${isLive ? 'today' : 'in ' + monthShort(P[n - 1].date)}${hasAp ? `; deposited ${fmt$(ap[n - 1])}` : ''}`;
-  HERO = { P, xs: P.map((h, i) => X(i)), ys: xs.map(Y), top, bot, hasAp };
+  const label = `Portfolio value, ${sel.l.toLowerCase()}: from ${fmt$(xs[0])} in ${monthShort(P[0].date)} to ${fmt$(xs[n - 1])} ${isLive ? 'today' : 'in ' + monthShort(P[n - 1].date)}${hasAp ? `; deposited ${fmt$(ap[n - 1])}` : ''}${wd ? `; on ${fmtMD(P[e].date)} the same money in the world index was ${fmt$(wd[e])}` : ''}`;
+  HERO = { P, xs: P.map((h, i) => X(i)), ys: xs.map(Y), top, bot, hasAp, wd };
   const svg = `<svg class="chart" id="hero" width="${W}" height="${bot + 20}" viewBox="0 0 ${W} ${bot + 20}" role="img" aria-label="${esc(label)}" style="touch-action:pan-y"
       onpointerdown="scrub(event)" onpointermove="scrub(event)" onpointerleave="if(event.pointerType==='mouse')scrub(null)" onpointercancel="scrub(null)">
     <defs><linearGradient id="hg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".22"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>
     <path d="${line(xs)} L${X(n - 1).toFixed(1)} ${bot} L0 ${bot} Z" fill="url(#hg)"/>
     ${showAp ? `<path d="${line(ap)}" fill="none" stroke="var(--muted)" stroke-width="1.25" stroke-dasharray="3 3"/>` : ''}
+    ${wd ? `<path d="${line(wd)}" fill="none" stroke="var(--muted)" stroke-width="1.25" stroke-linejoin="round"/>` : ''}
     <path d="${line(xs)}" fill="none" stroke="${col}" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
     ${endDot(X(n - 1), Y(xs[n - 1]), col)}${xl}
     <g id="scrubG" style="display:none" pointer-events="none"><path d="" stroke="var(--text)" stroke-width="1" opacity=".35"/><circle r="4" fill="${col}" stroke="var(--card)" stroke-width="1.5"/></g>
     <rect x="0" y="0" width="${pw}" height="${bot}" fill="transparent"/></svg>`;
-  return { sel, rr, body: `${svg}
-    <div class="legend" id="heroLeg" aria-live="polite">${showAp || (sel.all && hasAp) ? `<span>${showAp ? '<i class="ln"></i>' : ''}Deposited ${fmt$(ap[n - 1])}, not counted as gain</span>` : put$ >= 1 ? `<span>You deposited ${fmt$(put$)}, not counted as gain</span>` : '<span>Touch the line to see any day</span>'}</div>
+  return { sel, rr, vsw: hasAp ? `<button class="vsw${wd ? ' on' : ''}" aria-pressed="${!!wd}" aria-label="Compare with the world index" onclick="worldToggle()">vs World</button>` : '', body: `${svg}
+    <div class="legend" id="heroLeg" aria-live="polite">${wd ? `<span><i class="ln wd"></i>World index: <b class="${cls(vs)}">${old ? '' : 'you’re '}${vs ? `${abs$(vs, 0)} ${vs > 0 ? 'ahead' : 'behind'}` : 'level'}${old ? ` on ${fmtMD(P[e].date)}` : ''}</b></span>${put$ >= 1 && !old ? `<span class="put">${fmt$(sel.all ? ap[n - 1] : put$)} deposited</span>` : ''}` : showAp || (sel.all && hasAp) ? `<span>${showAp ? '<i class="ln"></i>' : ''}Deposited ${fmt$(ap[n - 1])}, not counted as gain</span>` : put$ >= 1 ? `<span>You deposited ${fmt$(put$)}, not counted as gain</span>` : '<span>Touch the line to see any day</span>'}</div>
     <div class="ranges" role="group" aria-label="Chart range">${R.map(r => `<button class="${r === sel ? 'on' : ''}" aria-pressed="${r === sel}" ${r.ok ? '' : 'disabled'} aria-label="${r.l}${r.ok ? '' : ' (not enough data)'}" onclick="UI.range='${r.k}';save(LS.ui,UI);render()">${r.k}</button>`).join('')}</div>` };
 }
 /** Touch / hover on the portfolio chart: nearest point by x → date, value and deposits under the chart. */
@@ -1558,7 +1677,7 @@ function scrub(e) {
   g.style.display = ''; g.dataset.on = '1';
   g.querySelector('path').setAttribute('d', `M${px} ${HERO.top}V${HERO.bot}`);
   const c = g.querySelector('circle'); c.setAttribute('cx', px); c.setAttribute('cy', py);
-  leg.innerHTML = `<b style="color:var(--text)">${h.live ? 'Today' : `${fmtMD(h.date)}, ${h.date.slice(0, 4)}`}</b><span>Value <b style="color:var(--text)">${fmt$(h.value)}</b></span>${HERO.hasAp ? `<span>Deposited ${fmt$(h.contributed)}</span>` : ''}`;
+  leg.innerHTML = `<b style="color:var(--text)">${h.live ? 'Today' : `${fmtMD(h.date)}, ${h.date.slice(0, 4)}`}</b><span>Value <b style="color:var(--text)">${fmt$(h.value)}</b></span>${HERO.wd ? (HERO.wd[i] ? `<span>World ${fmt$(HERO.wd[i])}</span>` : '') : HERO.hasAp ? `<span>Deposited ${fmt$(h.contributed)}</span>` : ''}`;
 }
 document.addEventListener('pointerdown', e => { if (!e.target.closest('#hero')) scrub(null); });   // a tap elsewhere puts the legend back
 
